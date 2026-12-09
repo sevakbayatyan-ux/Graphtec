@@ -1,0 +1,4 @@
+*.exe
+/dist/*.zip
+# customer job files are kept out of the public repository
+testdata/onyx*.xml

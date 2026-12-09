@@ -1,0 +1,1524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphtec Cutter</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+
+:root{
+  --bg:#0e1116; --chrome:#151a21; --panel:#1b212a; --panel2:#222a35; --raise:#2a3340; --line:#2f3a48; --line2:#3b4858;
+  --ink:#e6ebf2; --ink2:#b7c1ce; --muted:#7f8b9b; --accent:#14b8a6; --accent2:#0d9488; --accent-ink:#04201d;
+  --danger:#ef4444; --warn:#f59e0b; --ok:#22c55e; --info:#60a5fa; --sel:#3b82f6;
+  --sp1:#21cbcb; --sp2:#ef4444; --sp3:#22c55e; --sp4:#c08040; --sp5:#eab308; --sp6:#d946ef; --sp7:#3b82f6;
+  --r:8px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,Roboto,sans-serif}
+button{font:inherit;cursor:pointer;border:1px solid var(--line2);background:var(--raise);color:var(--ink);border-radius:6px;padding:7px 12px;transition:background .12s,border-color .12s}
+button:hover{background:#334052;border-color:#4a5a6e}
+button:disabled{opacity:.38;cursor:not-allowed}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.primary:hover{background:#2dd4bf}
+button.danger{background:#7f1d1d;color:#fecaca;border-color:#991b1b;font-weight:600}
+button.danger:hover{background:#991b1b}
+button.ghost{background:transparent;border-color:transparent}
+button.ghost:hover{background:var(--raise)}
+input,select{font:inherit;border:1px solid var(--line2);border-radius:6px;padding:6px 8px;background:#10151c;color:var(--ink)}
+input:focus,select:focus{outline:2px solid rgba(20,184,166,.45);outline-offset:0;border-color:var(--accent)}
+input[type=number]{width:84px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.app{display:grid;grid-template-columns:330px 1fr 330px;grid-template-rows:48px auto 1fr 28px;height:100%}
+/* top bar */
+header{grid-column:1/4;display:flex;align-items:center;gap:12px;padding:0 12px;background:#0a0d11;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:.3px}
+.brand .logo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#14b8a6,#0e7490);display:grid;place-items:center;color:#04201d;font-weight:900;font-size:13px}
+.brand small{font-weight:400;color:var(--muted);font-size:11px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill button{padding:3px 10px;border-radius:999px;font-size:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#6b7280;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.dot.err{background:var(--danger);box-shadow:0 0 0 3px rgba(239,68,68,.18)}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--raise);color:var(--ink2)}
+.chip.idle{background:rgba(34,197,94,.15);color:#86efac}
+.chip.run{background:rgba(239,68,68,.18);color:#fca5a5}
+.chip.busy{background:rgba(245,158,11,.16);color:#fcd34d}
+header .spacer{flex:1}
+.pos{font:600 14px/1 ui-monospace,Consolas,monospace;color:var(--ink);display:flex;gap:14px}
+.pos b{color:var(--muted);font-weight:400;margin-right:4px}
+.toggle{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.toggle button{border:0;border-radius:0;padding:5px 10px;background:var(--panel)}
+.toggle button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.iconbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* ribbon */
+.ribbon{grid-column:1/4;display:flex;align-items:stretch;gap:2px;padding:4px 8px;background:var(--chrome);border-bottom:1px solid var(--line);overflow-x:auto}
+.rgroup{display:flex;flex-direction:column;padding:0 6px;border-right:1px solid var(--line)}
+.rgroup:last-child{border-right:0}
+.rgroup .rbtns{display:flex;gap:2px;flex:1}
+.rgroup .rlabel{font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);text-align:center;padding-top:1px}
+.rb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:56px;padding:5px 6px;border:1px solid transparent;background:transparent;border-radius:6px;font-size:11px;color:var(--ink2);white-space:nowrap}
+.rb svg.i{width:20px;height:20px}
+.rb:hover{background:var(--raise);border-color:var(--line2);color:var(--ink)}
+.rb.on{background:rgba(20,184,166,.14);border-color:rgba(20,184,166,.5);color:#5eead4}
+.rb.go{color:#5eead4}
+/* side panels */
+aside,section.right{overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--chrome)}
+aside{border-right:1px solid var(--line)}
+section.right{border-left:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--panel)}
+.card h2{margin:0 0 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:6px}
+.card h2 .grow{flex:1}
+.card.fold>h2{cursor:pointer;user-select:none}
+.card.fold>h2::before{content:"";width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--muted);transition:transform .15s}
+.card.fold.shut>h2{margin:0}
+.card.fold.shut>h2::before{transform:rotate(-90deg)}
+.card.fold.shut>:not(h2){display:none!important}
+.card.fold.shut{flex:0 0 auto!important;min-height:0!important}
+.info{position:relative;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font:600 10px/1 Georgia,serif;font-style:italic;text-transform:none;letter-spacing:0;cursor:help}
+.info .tip{display:none;position:absolute;left:0;top:20px;z-index:30;width:270px;padding:10px 12px;border-radius:8px;background:#05070a;border:1px solid var(--line2);color:var(--ink);font:400 12px/1.45 "Segoe UI",system-ui,sans-serif;font-style:normal;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.info:hover .tip,.info:focus .tip{display:block}
+section.right .info .tip{left:auto;right:0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.warn{color:var(--warn)}
+.err{color:#f87171}
+.okc{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:600;color:var(--muted);font-size:11px}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+/* tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-2px -2px 8px}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;color:var(--muted);font-size:12px;font-weight:600}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.tabpane{display:none}
+.tabpane.on{display:block}
+/* queue */
+.q{display:grid;grid-template-columns:8px 1fr auto;gap:8px;align-items:center;padding:7px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:5px;cursor:pointer;background:var(--panel2)}
+.q:hover{border-color:var(--line2)}
+.q.cur{border-color:var(--accent);background:rgba(20,184,166,.08)}
+.q .st{width:8px;height:8px;border-radius:50%;background:#64748b}
+.q .st.cut{background:var(--ok)}.q .st.dry{background:var(--info)}.q .st.failed{background:var(--danger)}
+.q .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:12px}
+.q .meta{font-size:11px;color:var(--muted)}
+.q .x{border:0;background:none;color:var(--muted);padding:2px 6px}
+.q .x:hover{color:var(--danger)}
+/* layers */
+.lay{display:grid;grid-template-columns:20px 1fr 96px 22px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}
+.lay:last-child{border-bottom:0}
+.lay .swb{width:18px;height:18px;border-radius:4px;border:1px solid rgba(255,255,255,.2);cursor:pointer;padding:0}
+.lay .nm{cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lay .nm:hover{color:#fff;text-decoration:underline}
+.lay .eye{border:0;background:none;padding:0;cursor:pointer;color:var(--ink2)}
+.lay.hid .nm{color:var(--muted);text-decoration:line-through}
+.lay select{width:100%;padding:3px 4px;font-size:12px}
+.palette{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:8px;display:grid;grid-template-columns:repeat(7,22px);gap:5px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.palette button{width:22px;height:22px;padding:0;border-radius:4px;border:1px solid rgba(255,255,255,.2)}
+/* centre */
+main{position:relative;background:#0b0e12;overflow:hidden;display:flex;flex-direction:column}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+.tools input[type=number]{width:70px;padding:4px 6px}
+.tools button{padding:4px 10px}
+.tools .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+.tools label{color:var(--muted)}
+.anchor{display:grid;grid-template-columns:repeat(3,9px);gap:2px}
+.anchor i{width:9px;height:9px;border:1px solid #64748b;border-radius:2px;cursor:pointer;display:block}
+.anchor i.on{background:var(--accent);border-color:var(--accent)}
+.canvasWrap{position:relative;flex:1;min-height:0}
+canvas{display:block;width:100%;height:100%;outline:none}
+.hud{position:absolute;left:10px;top:10px;background:rgba(10,13,17,.82);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:11px;color:var(--ink2)}
+.hud2{position:absolute;right:10px;top:10px;background:rgba(10,13,17,.82);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:11px;color:var(--muted)}
+kbd{border:1px solid var(--line2);border-radius:4px;padding:0 4px;font-size:10px;background:var(--raise);color:var(--ink2)}
+.legend{position:absolute;left:10px;bottom:10px;display:flex;gap:10px;background:rgba(10,13,17,.82);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:11px;color:var(--ink2)}
+/* status bar */
+footer{grid-column:1/4;display:flex;align-items:center;gap:18px;padding:0 12px;background:#0a0d11;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+footer b{color:var(--ink2);font-weight:600}
+footer .spacer{flex:1}
+/* production */
+.prod{background:linear-gradient(180deg,#1d2530,#1a2029)}
+.phase{font-size:17px;font-weight:700;letter-spacing:.2px}
+.phase.run{color:#fca5a5}.phase.done{color:#86efac}.phase.err{color:#fca5a5}.phase.wait{color:#fcd34d}
+.bigtime{font:700 22px/1 ui-monospace,Consolas,monospace;color:var(--ink)}
+.progress{height:8px;background:#0f141a;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0;transition:width .3s}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.actions .cut{grid-column:1/3;font-size:16px;padding:12px;letter-spacing:.06em}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px}
+.kv span:nth-child(odd){color:var(--muted)}
+.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+/* jog */
+.jog{display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:4px;justify-content:center}
+.jog button{font-size:15px;padding:0;border-radius:8px;user-select:none;-webkit-user-select:none;touch-action:none}
+.jog button:active,.jog button.down{background:var(--accent);color:var(--accent-ink)}
+.jog .c{display:flex;align-items:center;justify-content:center}
+.log{font:11.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;height:200px;overflow:auto;background:#07090c;color:#cbd5e1;border-radius:6px;padding:8px;border:1px solid var(--line)}
+.log .t{color:#5b6676}
+/* dialogs */
+dialog{border:1px solid var(--line2);border-radius:12px;padding:20px;max-width:520px;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin-top:0}
+dialog h4{margin:16px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+table.compact td,table.compact th{padding:2px 4px}
+table.compact input{padding:3px 6px;font-size:12px}
+table.compact .rd{padding:2px 8px;font-size:11px}
+#dlgSettings .grid2 input[type=checkbox]{justify-self:start}
+#dlgSettings .grid2 select{justify-self:start;width:auto}
+.grid2{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.pop{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:12px;box-shadow:0 12px 36px rgba(0,0,0,.55);display:none;min-width:250px}
+.pop.on{display:block}
+.camwrap{position:relative;background:#000;border-radius:6px;height:170px;overflow:hidden;border:1px solid var(--line)}
+.camacts{display:grid;grid-template-columns:auto auto 1fr;gap:6px;margin-top:8px}
+.camacts button{padding:6px 8px;font-size:12px;white-space:nowrap}
+code{background:var(--raise);padding:0 4px;border-radius:4px}
+
+/* Graphtec Cutter additions */
+:root{--accent:#2f80ed;--accent2:#1c64c8;--accent-ink:#ffffff}
+input:focus,select:focus{outline:2px solid rgba(47,128,237,.45)}
+button.primary:hover{background:#4b93f0}
+.rb.on{background:rgba(47,128,237,.16);border-color:rgba(47,128,237,.55);color:#9cc6ff}
+.rb.go{color:#7fb5ff}
+.q.cur{border-color:var(--accent);background:rgba(47,128,237,.1)}
+.brand .logo{background:linear-gradient(135deg,#3b8cf0,#1554b8)}
+.progress i{background:linear-gradient(90deg,#1c64c8,#2f80ed)}
+.tabs button.on{border-bottom-color:var(--accent)}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin-top:6px}
+body.light{--bg:#eef1f5;--chrome:#f7f9fb;--panel:#ffffff;--panel2:#f3f5f8;--raise:#e8ecf1;--line:#d6dce4;--line2:#c3ccd7;--ink:#17202b;--ink2:#3a4656;--muted:#6a7686;--accent:#1f6fdb;--accent2:#1859b5;--accent-ink:#ffffff}
+body.light header,body.light footer{background:#ffffff}
+body.light main{background:#e9edf2}
+body.light input,body.light select{background:#ffffff;color:var(--ink)}
+body.light button:hover{background:#dde3ea;border-color:#b8c2ce}
+body.light .rb:hover{background:var(--raise)}
+body.light .rb.on{background:rgba(31,111,219,.12);border-color:rgba(31,111,219,.5);color:#1859b5}
+body.light .rb.go{color:#1859b5}
+body.light .log{background:#f7f9fb;color:#1f2937}
+body.light .hud,body.light .hud2,body.light .legend,body.light .jsize{background:rgba(255,255,255,.92)}
+.hud{left:34px!important;top:28px!important}
+.legend{left:34px!important;bottom:28px!important}
+.hudR{position:absolute;right:10px;top:28px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.hudR .hud2{position:static;pointer-events:auto}
+.jsize{font-size:18px;font-weight:800;letter-spacing:-.2px;padding:4px 11px;border:1px solid var(--line);border-radius:7px;background:rgba(10,13,17,.82);font-variant-numeric:tabular-nums}
+.jsize:empty{display:none}
+.jsize small{font-size:11px;font-weight:600;color:var(--muted);margin-left:6px}
+#queueList{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#queueList .q{margin:0;grid-template-columns:8px 1fr auto;padding:6px 6px 6px 8px;align-items:start}
+#queueList .q .st{margin-top:4px}
+#queueList .q .x{padding:0 2px;line-height:1}
+#queueList .q .meta{line-height:1.35}
+#queueList .q .meta b{color:var(--ink);font-weight:700;white-space:nowrap;font-size:11.5px}
+#queueList>.small{grid-column:1/-1}
+body.light .prod{background:linear-gradient(180deg,#ffffff,#f4f7fa)}
+body.light .info .tip{background:#ffffff;color:var(--ink)}
+body.light .toast{background:#ffffff;color:var(--ink)}
+body.light .warnbox ul{color:#92400e}
+body.light .warnbox h2{color:#b45309!important}
+body.light .phase.done{color:#15803d}
+.timer{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px}
+.timer .big{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.timer .sub{font-size:12px;color:var(--muted,#7f8b9b);line-height:1.35}
+.timer.run .big{color:#2563eb}.timer.over .big{color:#d97706}.timer.done .big{color:#15803d}
+body:not(.light) .timer.run .big{color:#60a5fa}
+body.light .phase.run,body.light .phase.err{color:#b91c1c}
+body.light .chip.idle{color:#15803d;background:rgba(34,197,94,.15)}
+body.light .q.cur{background:rgba(31,111,219,.08)}
+body.light .lay .swb{border-color:rgba(0,0,0,.2)}
+.lay label.swb{position:relative;display:inline-block;overflow:hidden}
+.lay label.swb input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
+body.light dialog{background:#ffffff}
+body.light .pos{color:var(--ink)}
+.tools .grpsel{color:var(--muted);margin-left:auto}
+.tools input[type=number]{width:66px}
+.tools .lock{padding:3px 7px}
+.tools .lock.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden;margin-top:6px}
+.seg button{flex:1;border:0;border-radius:0;padding:6px 0;background:var(--panel2);font-weight:600;font-size:12.5px;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.seg button.cur:not(.on){box-shadow:inset 0 -2px 0 var(--accent)}
+.tool{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin-top:8px;font-size:12px}
+.tool .blade{grid-row:span 3;width:34px;height:64px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.ovr{display:grid;grid-template-columns:80px 1fr auto;gap:5px 8px;align-items:center;margin-top:8px;font-size:12px}
+.ovr input[readonly]{opacity:.85;cursor:default}
+.ovr input{width:70px;padding:4px 6px}
+.rgroup.edit .ebody{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:1;padding:2px 0}
+.erow{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.erow label{font-size:11px;color:var(--muted)}
+.erow input[type=number]{width:84px;padding:4px 6px;font-size:13px}
+.erow #eRot{width:56px!important}
+.rgroup.mx .erow input[type=number]{width:62px}
+.rgroup.mx #rRows,.rgroup.mx #rCols{width:46px}
+.rgroup.mx .erow label{min-width:30px;text-align:right}
+.rgroup.mx #rLimit{padding:3px 6px;font-size:11px}
+.rgroup.mx .ebody{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:1;padding:2px 0}
+.rgroup.vw{border-right:0;margin-left:auto;border-left:1px solid var(--line)}
+.rgroup.vw .ebody{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:1;padding:2px 0}
+.rgroup.vw .erow button{flex:1;display:inline-flex;align-items:center;gap:4px;justify-content:flex-start}
+.rgroup.vw .erow button svg.i{width:14px;height:14px}
+.rgroup.vw button.on{background:rgba(31,111,219,.12);border-color:rgba(31,111,219,.5);color:#1859b5}
+@media (max-width:1800px){.erow input[type=number]{width:68px}.rb{min-width:44px;padding-left:3px;padding-right:3px}}
+.lock.link{font-size:11px;padding:3px 7px;white-space:nowrap}
+.lock.link:not(.on){opacity:.75}
+.erow button{padding:3px 8px;font-size:12px}
+.erow .sep{width:1px;align-self:stretch;background:var(--line);margin:0 3px}
+.erow .lock{padding:3px 6px}
+.erow .lock.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.wbadge{background:#f59e0b;color:#1c1203;border-radius:999px;padding:1px 8px;font-size:11px;letter-spacing:0;text-transform:none}
+.subhead{margin:12px 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.chkrow{display:flex;gap:6px;flex-wrap:nowrap;margin-top:8px;justify-content:space-between}
+.chkrow .chk{font-size:11px;gap:4px;white-space:nowrap}
+.chkrow input[type=checkbox]{width:14px;height:14px}
+.chkrow .chk{margin:0}
+.hcut{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);max-width:520px;overflow:hidden;white-space:nowrap}
+.hcut b{font:600 13px ui-monospace,Consolas,monospace;color:var(--ink)}
+.hcut .err{max-width:240px;overflow:hidden;text-overflow:ellipsis;cursor:help}
+.ovr{grid-template-columns:auto 58px auto 58px!important;gap:6px 8px!important}
+.ovr input{width:58px!important}
+@media (max-width:1520px){
+  .rb{min-width:44px;padding:4px 3px;font-size:10.5px}
+  .rgroup{padding:0 4px}
+  .erow input[type=number]{width:74px}
+  .erow button{padding:3px 6px}
+  .hcut{max-width:300px}
+}
+.actions.two{grid-template-columns:2fr 1fr}
+.actions.two .cut{grid-column:auto;font-size:16px;padding:12px}
+.actions.two .danger{font-size:14px}
+body.light .progress{background:#e6ebf1}
+.dupbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(124,45,18,.92);border:1px solid #fb923c;color:#ffedd5;border-radius:8px;padding:6px 8px 6px 12px;font-size:12.5px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.dupbar button{padding:4px 10px;font-size:12px}
+.dupbar button.primary{background:#fb923c;border-color:#fb923c;color:#1c0a02}
+.toggle button{transition:none}
+.lay{grid-template-columns:20px 1fr 40px 74px}
+.lay .cnt{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.lay.brd{grid-template-columns:20px 1fr 74px}
+.lay.brd .nm{display:flex;align-items:center;gap:8px;overflow:visible;min-width:0}
+.lay .bmw{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:11px}
+.lay .bmw input{width:52px;padding:2px 4px;font-size:12px}
+.lay.mk .nm{color:#fcd34d}
+.grid2.opts{grid-template-columns:96px minmax(0,1fr)}
+.grid2.opts select{width:100%;min-width:0}
+aside{overflow-x:hidden}
+.grid2.opts input[type=number]{width:74px}
+.unit{font-size:11px}
+.warnbox{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.07)}
+.warnbox li{margin:0 0 6px}
+.warnbox ul{margin:0;padding-left:16px;font-size:12px;color:#fde68a}
+.condrow{font-size:11.5px;color:var(--muted);margin-top:6px}
+.toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);background:#05070a;border:1px solid var(--line2);color:var(--ink);padding:10px 16px;border-radius:8px;font-size:13px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:pre-line;max-width:640px;display:none}
+.toast.err{border-color:#991b1b;color:#fecaca}
+.toast.on{display:block}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--muted);pointer-events:none}
+.empty b{color:var(--ink2);font-size:15px}
+.empty.drop{background:rgba(20,184,166,.08);outline:2px dashed var(--accent);outline-offset:-12px}
+.lg{display:inline-flex;align-items:center;gap:5px}
+.lg i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.hist td{font-size:11.5px}
+.infokv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:11.5px}
+.infokv span:nth-child(odd){color:var(--muted)}
+.infokv span:nth-child(even){overflow-wrap:anywhere}
+</style>
+</head>
+<body class="light">
+<div class="app">
+  <header>
+    <div class="brand"><img src="icon.svg" alt="" style="width:26px;height:26px;margin-right:8px;vertical-align:-7px">Graphtec Cutter <small id="ver"></small></div>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connText">not connected</span><button id="btnConnect">Connect</button></span>
+    <span class="chip" id="statePill">—</span>
+    <span class="hcut"><b id="cModel">—</b><span id="cStatus">—</span><span class="muted" id="cutAddr"></span><span class="err" id="cErr"></span></span>
+    <span class="spacer"></span>
+    <span class="toggle" id="unitsToggle"><button data-u="in">in</button><button data-u="mm">mm</button></span>
+    <button class="iconbtn" id="btnSettings" title="Settings"><svg class="i" data-i="gear"></svg>Settings</button>
+    <button class="iconbtn ghost" id="btnQuit" title="Close the program"><svg class="i" data-i="x"></svg></button>
+  </header>
+
+  <div class="ribbon">
+    <div class="rgroup"><div class="rbtns">
+      <button class="rb go" id="btnOpen" title="Open Onyx cut lists (.xml), Illustrator (.ai) or PDF — several at once go into the job list (Ctrl+O)"><svg class="i" data-i="open"></svg>Open</button>
+      <input type="file" id="fileInput" multiple accept=".xml,.XML,.ai,.AI,.pdf,.PDF" style="display:none">
+    </div><div class="rlabel">File</div></div>
+    <div class="rgroup"><div class="rbtns">
+      <button class="rb" id="tR90" title="Rotate 90° counter-clockwise"><svg class="i" data-i="rot"></svg>Rotate</button>
+      <button class="rb" id="tMirH" title="Mirror left-right"><svg class="i" data-i="mirh"></svg>Flip H</button>
+      <button class="rb" id="tMirV" title="Mirror top-bottom"><svg class="i" data-i="mirv"></svg>Flip V</button>
+    </div><div class="rlabel">Arrange</div></div>
+    <div class="rgroup"><div class="rbtns">
+      <button class="rb" id="wBorder" title="A cut box around the whole job"><svg class="i" data-i="border"></svg>Border</button>
+      <button class="rb" id="wLines" title="Weed lines from the border to the shapes, so the waste comes off in strips"><svg class="i" data-i="lines"></svg>Lines</button>
+      <button class="rb" id="wBoxes" title="A box around each separate object"><svg class="i" data-i="boxes"></svg>Boxes</button>
+      <button class="rb" id="wInside" title="A weed line inside large counters (the inside of O, D, A …)"><svg class="i" data-i="inside"></svg>Inside</button>
+    </div><div class="rlabel">Weeding</div></div>
+    <div class="rgroup mx"><div class="ebody">
+      <div class="erow"><label>Rows</label><input type="number" id="rRows" min="1" step="1"><label>Cols</label><input type="number" id="rCols" min="1" step="1"><button id="rLimit" title="Limit to media: as many columns as fit the media width">⇔ Media</button></div>
+      <div class="erow"><label>H-Gap</label><input type="number" id="rGapH" step="0.05" min="0" title="Horizontal gap between copies"><label>V-Gap</label><input type="number" id="rGapV" step="0.05" min="0" title="Vertical gap between copies"></div>
+    </div><div class="rlabel">Matrix</div></div>
+    <div class="rgroup"><div class="rbtns">
+      <button class="rb" id="btnFrame" title="The head traces the outline of the job with the tool up"><svg class="i" data-i="frame"></svg>Frame</button>
+      <button class="rb" id="btnRead" title="Read the cutter's model and cutting conditions again"><svg class="i" data-i="refresh"></svg>Read cutter</button>
+    </div><div class="rlabel">Machine</div></div>
+    <div class="rgroup edit"><div class="ebody">
+      <div class="erow">
+        <button id="eAll" title="Select everything (Ctrl+A)">All</button><span class="sep"></span>
+        <label>X</label><input type="number" id="eX" step="0.05" title="selection: from the origin along the feed (X)">
+        <label>Y</label><input type="number" id="eY" step="0.05" title="selection: from the origin across (Y)">
+        <span class="sep"></span>
+        <label>W</label><input type="number" id="eW" step="0.05" min="0.01">
+        <label>H</label><input type="number" id="eH" step="0.05" min="0.01">
+        <button class="lock on" id="eLock" title="Keep proportions">🔒</button>
+        <span class="sep"></span>
+        <button class="lock link on" id="eMarks" title="Marks locked to the job: moving or turning the selection moves the reg marks with it, so the cut stays in line with the print. Click to unlock and move cut lines on their own (to correct a shifted print).">🔒 marks</button>
+        <span class="sep"></span>
+        <label>⟳</label><input type="number" id="eRot" step="1" value="0" style="width:50px" title="degrees, counter-clockwise">
+        <button id="eRotGo" title="Rotate the selection by this many degrees">Apply</button>
+      </div>
+      <div class="erow">
+        <button id="eR90" title="Rotate the selection a quarter turn">⟲90</button>
+        <button id="eFH" title="Flip the selection left-right">⇋</button>
+        <button id="eFV" title="Flip the selection top-bottom">⇵</button>
+        <span class="sep"></span>
+        <button id="eBox" title="Weed box around the selection — never crosses another cut line (B)">▭ Box</button>
+        <button id="eBoxL" title="A weed box around each line of the selected text (Shift+B)">☰ Box lines</button>
+        <span class="sep"></span>
+        <button id="eDup" title="Duplicate (Ctrl+D)">Duplicate</button>
+        <button id="eDel" title="Delete (Del)">Delete</button>
+        <span class="sep"></span>
+        <button id="eUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button id="eRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+      </div>
+    </div><div class="rlabel">Edit</div></div>
+    <div class="rgroup vw"><div class="ebody">
+      <div class="erow"><button id="vFit" title="Zoom to the job (F)"><svg class="i" data-i="fit"></svg>Job</button><button id="vOrigin" title="Zoom to the job and the cutter origin (Shift+F)"><svg class="i" data-i="origin"></svg>Origin</button></div>
+      <div class="erow"><button id="vOrder" title="Show the cut order numbers"><svg class="i" data-i="order"></svg>Order</button><button id="vTravel" title="Show the tool-up moves between cuts"><svg class="i" data-i="travel"></svg>Travel</button></div>
+    </div><div class="rlabel">View</div></div>
+  </div>
+
+  <aside>
+    <div class="card fold" data-fold="queue">
+      <h2>Jobs <span class="grow"></span><span class="small muted" id="queueCount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+      <div id="queueList"></div>
+    </div>
+
+    <div class="card fold" data-fold="layers">
+      <h2>Layers <span class="info" tabindex="0">i<span class="tip">Every layer is <b>cut</b> unless you set it to <b>skip</b>. Registration-mark layers (Cutting Master "GC Reg…" layers, Onyx marks) are never cut. Your choice is remembered for that layer name.</span></span></h2>
+      <div id="layerList"><div class="small muted">Open a file.</div></div>
+    </div>
+
+    <div class="card fold" data-fold="page">
+      <h2>Page, size &amp; placement <span class="info" tabindex="0">i<span class="tip"><b>Paper size</b>: <b>Automatic</b> uses the media size the cutter measures (width across × length). <b>Job size</b>: type a width/height or a percentage; <b>Proportional</b> keeps the shape. <b>Fit to media</b> scales the job to the media width. <b>Selection only</b>: only the selected shapes are cut (the rest is shown faded).</span></span></h2>
+      <div class="grid2 opts">
+        <label class="small muted">Paper</label><select id="mAuto"><option value="1">Automatic</option><option value="0">Custom</option></select>
+        <label class="small muted">W × L</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="number" id="mW" step="0.1" min="0" style="width:64px"><span class="muted">×</span><input type="number" id="mL" step="1" min="0" style="width:70px"><span class="muted unit"></span></div>
+      </div>
+      <div class="small muted" id="mInfo" style="margin:4px 0 8px"></div>
+      <div class="grid2 opts">
+        <label class="small muted">Job W</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="number" id="jW" step="0.05" min="0.01" style="width:70px"><span class="muted unit"></span><input type="number" id="jWp" step="1" min="1" style="width:58px"><span class="muted">%</span></div>
+        <label class="small muted">Job H</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="number" id="jH" step="0.05" min="0.01" style="width:70px"><span class="muted unit"></span><input type="number" id="jHp" step="1" min="1" style="width:58px"><span class="muted">%</span></div>
+      </div>
+      <div class="chkrow">
+        <label class="chk"><input type="checkbox" id="jProp" checked> Proportional</label>
+        <label class="chk"><input type="checkbox" id="jFit"> Fit to media</label>
+        <label class="chk"><input type="checkbox" id="jSel"> Selection only</label>
+      </div>
+    
+      <div class="subhead">Placement <span class="info" tabindex="0">i<span class="tip">The cutter's origin is its <b>front-right corner</b>. <b>Lower right</b> puts the job's lower-right corner at the origin; <b>Lower left</b> the far side of the media; <b>Center</b> centres it across; <b>Use document origin</b> keeps the artwork where it sits on the Illustrator page. <b>X</b> moves the job along the feed (up on screen), <b>Y</b> across (to the left). Use <b>Frame</b> to check.</span></span></div>
+      <div class="grid2 opts">
+        <label class="small muted">Position</label><select id="pPos"><option value="job">Lower right</option><option value="left">Lower left</option><option value="center">Center</option><option value="page">Use document origin</option></select>
+      </div>
+      <div class="row" style="flex-wrap:nowrap;gap:6px;margin-top:6px">
+        <span class="muted small" title="along the feed (up on screen)">X ↑</span><input type="number" id="offX" step="0.05" style="flex:1;min-width:0;width:auto"><span class="muted small" title="across (to the left on screen)">Y ←</span><input type="number" id="offY" step="0.05" style="flex:1;min-width:0;width:auto"><span class="muted unit"></span>
+      </div>
+      <div class="grid2 opts" style="margin-top:8px">
+        <label class="small muted">Rotate</label><select id="pRot"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+        <label class="small muted">Mirror</label><select id="pMir"><option value="none">None</option><option value="h">Horizontal</option><option value="v">Vertical</option></select>
+      </div>
+    </div>
+    <div class="card fold shut" data-fold="matrix">
+      <h2>Matrix copies <span class="info" tabindex="0">i<span class="tip">Copies of the whole job: <b>columns</b> go across the media (to the left), <b>rows</b> along the feed. <b>Limit to media</b> sets as many columns as fit the media width. Weeding goes around all the copies.</span></span></h2>
+      <div class="grid2 opts">
+        <label class="small muted">Rows</label><input type="number" id="cRows" min="1" step="1" style="width:74px">
+        <label class="small muted">Columns</label><input type="number" id="cCols" min="1" step="1" style="width:74px">
+      </div>
+      <button id="cLimit" style="width:100%;margin:8px 0">Limit to media</button>
+      <div class="grid2 opts">
+        <label class="small muted" title="Horizontal gap between copies — between their borders when each copy has one">H-Gap</label><div class="row" style="gap:6px"><input type="number" id="cGapH" step="0.05" min="0"><span class="muted unit"></span></div>
+        <label class="small muted" title="Vertical gap between copies">V-Gap</label><div class="row" style="gap:6px"><input type="number" id="cGapV" step="0.05" min="0"><span class="muted unit"></span></div>
+      </div>
+    </div>
+
+    <div class="card fold" data-fold="small">
+      <h2>Small pieces &amp; warnings <span class="grow"></span><span class="wbadge" id="warnCount" style="display:none"></span></h2>
+      <div class="grid2 opts">
+        <label class="small muted">Narrower than</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="number" id="sSmallW" min="0" step="0.005" style="width:74px"><span class="muted small unit"></span><span class="muted small">0 = off</span></div>
+        <label class="small muted">Smaller than</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="number" id="sSmallA" min="0" step="0.001" style="width:74px"><span class="muted small unit2"></span><span class="muted small">0 = off</span></div>
+      </div>
+      <p class="small muted" style="margin:6px 0 0"><b>Narrower than</b> checks the stroke width, <b>Smaller than</b> the overall size. Letters of the same font and size are all flagged or none are. Changes apply to the open jobs right away.</p>
+          <div class="warnbox" id="warnCard" style="display:none;margin-top:10px;border:1px solid rgba(245,158,11,.45);border-radius:8px;padding:8px 10px">
+        <ul id="warnList"></ul>
+      </div>
+    </div>
+    <div class="card fold" data-fold="weed">
+      <h2>Weeding <span class="info" tabindex="0">i<span class="tip">Switch the tools on in the ribbon. <b>Margin</b>: space between the job and the border. <b>Lines</b>: weed lines every so often, stopping short of the shapes by <b>clearance</b>. <b>Boxes</b>: one box per separate object (boxes that touch are joined). <b>Inside</b>: a line across counters bigger than the size given.</span></span></h2>
+      <div class="grid2 opts">
+        <label class="small muted">Border</label><select id="wBAll"><option value="each">Each copy</option><option value="all">Around all</option></select>
+        <label class="small muted">Border margin</label><div class="row" style="gap:6px"><input type="number" id="wMargin" step="0.05" min="0"><span class="muted unit"></span></div>
+        <label class="small muted">Lines</label><select id="wDir"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option><option value="both">Both</option></select>
+        <label class="small muted">Line every</label><div class="row" style="gap:6px"><input type="number" id="wSpacing" step="0.5" min="0.5"><span class="muted unit"></span></div>
+        <label class="small muted">Clearance</label><div class="row" style="gap:6px"><input type="number" id="wClear" step="0.01" min="0.01"><span class="muted unit"></span></div>
+        <label class="small muted">Box margin</label><div class="row" style="gap:6px"><input type="number" id="wBoxM" step="0.05" min="0"><span class="muted unit"></span></div>
+        <label class="small muted">Inside if over</label><div class="row" style="gap:6px"><input type="number" id="wInMin" step="0.1" min="0"><span class="muted unit2"></span></div>
+      </div>
+    </div>
+
+  </aside>
+
+  <main>
+    <div class="canvasWrap" id="wrap">
+      <div class="dupbar" id="dupBar" style="display:none"><span id="dupText"></span><button class="primary" id="dupDel">Delete duplicates</button><button id="dupSel">Select them</button><button id="dupKeep">Keep</button></div>
+      <canvas id="cv" tabindex="0"></canvas>
+      <div class="empty" id="empty"><svg class="i" data-i="open" style="width:40px;height:40px"></svg><b>Open a file or drop it here</b><span>Onyx cut list (.xml) · Illustrator (.ai) · PDF</span></div>
+      <div class="hud" id="hud" style="display:none"></div>
+      <div class="hudR"><div class="jsize" id="jSize"></div><div class="hud2"><kbd>F</kbd> fit · wheel zoom · right-drag or <kbd>Space</kbd>+drag to pan</div></div>
+      <div class="legend" id="legend" style="display:none">
+        <span class="lg"><i style="background:#e6ebf2"></i>cut</span>
+        <span class="lg"><i style="background:#f87171"></i>weeding</span>
+        <span class="lg"><i style="background:#60a5fa"></i>inside weeding</span>
+        <span class="lg"><i style="background:#f472b6"></i>small piece</span>
+        <span class="lg"><i style="background:#fb923c"></i>duplicate line</span>
+        <span class="lg"><i style="background:#f59e0b"></i>reg mark (not cut)</span>
+      </div>
+    </div>
+  </main>
+
+  <section class="right">
+    <div class="card prod">
+      <h2>Production</h2>
+      <div class="phase" id="phase">No job</div>
+      <div class="timer" id="timer"><div class="big" id="tBig">—</div><div class="sub" id="tSub"></div></div>
+      <div class="small muted" id="phaseMsg" style="margin:4px 0 8px"></div>
+      <div class="progress"><i id="prog"></i></div>
+      <div class="kv" style="margin-top:10px">
+        <span>Shapes</span><span id="pShapes">—</span>
+        <span>Weeding cuts</span><span id="pWeed">—</span>
+        <span>Cut length</span><span id="pCut">—</span>
+        <span>Tool-up travel</span><span id="pTravel">—</span>
+        <span>Estimated time</span><span id="pTime">—</span>
+      </div>
+      <div class="actions two">
+        <button class="primary cut" id="btnCut">CUT</button>
+        <button class="danger" id="btnStop" title="Stop sending. Data already in the cutter's buffer is still cut — press PAUSE on the cutter to halt it.">Stop</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cutting condition <span class="info" tabindex="0">i<span class="tip"><b>Off</b>: no condition is sent — the cutter uses the condition selected on its panel (as Cutting Master does with 0). <b>1–8</b>: the cutter switches to that condition for the job. The underline marks the one selected on the cutter now.<br><br><b>Speed / Acceleration / Cut force / Offset</b>: the cutter's own values for the condition shown. Changing Speed, Accel. or Cut force here changes them on the cutter itself (same as Cutting Master). Offset is read from the cutter; changing it from here comes once its command is captured.</span></span></h2>
+      <div class="seg" id="cSeg"></div>
+      <div class="tool" id="cTool"></div>
+      <div class="ovr">
+        <span class="muted">Speed</span><input type="number" id="oSpeed" min="0" max="60" step="1" title="cm/s — 0 = the cutter's own">
+        <span class="muted">Accel.</span><input type="number" id="oAccel" min="0" max="3" step="1" title="0 = the cutter's own">
+        <span class="muted">Cut force</span><input type="number" id="oForce" min="0" max="48" step="1" title="0 = the cutter's own">
+        <span class="muted">Offset</span><input type="number" id="oOffset" min="0" max="20" step="1">
+      </div>
+    </div>
+
+    <div class="card fold shut" data-fold="info">
+      <h2>File info</h2>
+      <div class="infokv" id="infoKV"></div>
+    </div>
+
+    <div class="card" style="flex:1;min-height:240px;display:flex;flex-direction:column">
+      <div class="tabs"><button class="on" data-tab="log">Log</button><button data-tab="hist">History</button></div>
+      <div class="tabpane on" id="tab-log" style="flex:1"><div class="log" id="log" style="height:100%;min-height:180px"></div></div>
+      <div class="tabpane" id="tab-hist" style="flex:1;overflow:auto"><table class="hist"><thead><tr><th>When</th><th>File</th><th>What</th><th class="num">in</th></tr></thead><tbody id="histBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <footer>
+    <span id="fFile">No file</span>
+    <span id="fSize"></span>
+    <span id="fCut"></span>
+    <span id="eInfo"></span>
+    <span class="spacer"></span>
+    <span id="fCursor"></span>
+  </footer>
+</div>
+
+<dialog id="dlgSettings">
+  <h3>Settings</h3>
+  <div class="grid2">
+    <label>Cutter address</label><input id="sAddr" placeholder="192.168.1.154:9100">
+    <label>Connect on start</label><input type="checkbox" id="sAuto">
+    <label>Status check every</label><div class="row" style="gap:6px"><input type="number" id="sPoll" min="1" step="1" style="width:70px"><span class="muted small">seconds</span></div>
+    <label>Units</label><select id="sUnits"><option value="in">inches</option><option value="mm">millimetres</option></select>
+    <label>Screen</label><select id="sTheme"><option value="dark">Dark</option><option value="light">Light</option></select>
+  </div>
+
+  <h4>Advanced (as Cutting Master's Configure Cut Job)</h4>
+  <div class="grid2">
+    <label>After cutting a layer</label><select id="aLayer"><option value="continue">Continue immediately</option><option value="await">Await cutter ready</option></select>
+    <label>After cutting a tile</label><select id="aTile"><option value="continue">Continue immediately</option><option value="await">Await cutter ready</option><option value="pause">Pause</option></select>
+    <label>After the cut job</label><select id="aJob"><option value="feed">Feed past the job</option><option value="origin">Return to origin</option></select>
+    <label>Feed past the end by</label><div class="row" style="gap:6px"><input type="number" id="aFeed" step="0.1" min="0" style="width:70px"><span class="muted small unit"></span></div>
+    <label>Cut order</label><select id="oOrder"><option value="inside">Inside first + short travel</option><option value="travel">Short travel</option><option value="file">As drawn</option></select>
+    <label>Overcut</label><div class="row" style="gap:6px"><input type="number" id="oOver" step="0.01" min="0" style="width:80px"><span class="muted small unit"></span><span class="muted small">0 = off</span></div>
+    <label>Closed contours</label><select id="aDir"><option value="doc">As document</option><option value="cw">Clockwise</option><option value="ccw">Counterclockwise</option></select>
+    <label>Send in pieces (like Cutting Master)</label><input type="checkbox" id="aUnint" title="Off (normal): the whole job goes in one stream, as Onyx sends it — the cutter never waits for data.">
+    <label>Auto weld</label><input type="checkbox" id="aWeld">
+    <label>Convert strokes to outlines</label><input type="checkbox" id="aStroke">
+    <label>Cut by registration marks</label><input type="checkbox" id="aMarks">
+  </div>
+  <p class="small muted" style="margin:4px 0 0"><b>Cut by registration marks</b>: when a file has Cutting Master marks (4 corner marks), the cutter reads them first and cuts in line with the print. Tiling is not built yet. <b>Auto weld</b> merges overlapping shapes on the same layer into one outline (welded shapes can't be edited one by one — switch it off to edit).</p>
+  <h4>Sending (as Cutting Master 3 does)</h4>
+  <div class="grid2">
+    <label>Block size</label><div class="row" style="gap:6px"><input type="number" id="sBlock" min="200" step="100" style="width:90px"><span class="muted small">bytes (CM3: 1900)</span></div>
+    <label>Per connection</label><div class="row" style="gap:6px"><input type="number" id="sConn" min="1000" step="1000" style="width:90px"><span class="muted small">bytes (CM3: 24000)</span></div>
+  </div>
+  <p class="small muted">Settings, the log and the job history are kept next to the program: <code>graphteccutter.json</code>, <code>graphteccutter.log</code>, <code>graphteccutter-history.json</code>.</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button id="sCancel">Cancel</button><button class="primary" id="sSave">Save</button></div>
+</dialog>
+
+<dialog id="dlgCut">
+  <h3 id="cutTitle">Cut this job?</h3>
+  <div id="cutBody" class="small"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="cutNo">Cancel</button><button class="primary" id="cutYes">CUT</button></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const ICONS = {
+  open:'<path d="M3 7h6l2 2h10v10H3z"/><path d="M3 7V5h6l2 2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  rot:'<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>',
+  mirh:'<path d="M12 3v18"/><path d="M9 7L4 12l5 5z"/><path d="M15 7l5 5-5 5z"/>',
+  mirv:'<path d="M3 12h18"/><path d="M7 9l5-5 5 5z"/><path d="M7 15l5 5 5-5z"/>',
+  border:'<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M8 9h8M8 13h5" opacity=".6"/>',
+  lines:'<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v6M9 15v6M15 3v4M15 13v8"/>',
+  boxes:'<rect x="3" y="4" width="8" height="7"/><rect x="13" y="4" width="8" height="7"/><rect x="3" y="13" width="18" height="7"/>',
+  inside:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M9 12h6"/>',
+  fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  origin:'<path d="M4 20V4M4 20h16"/><path d="M4 4l-2 3M4 4l2 3M20 20l-3-2M20 20l-3 2"/>',
+  order:'<circle cx="7" cy="7" r="3"/><path d="M6 6h1v3"/><circle cx="17" cy="17" r="3"/><path d="M10 10l4 4"/>',
+  travel:'<path d="M4 18c4-10 12-2 16-12" stroke-dasharray="3 3"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="6" r="1.5"/>',
+  frame:'<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M4 4l3 0"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>'
+};
+document.querySelectorAll('svg[data-i]').forEach(s => { s.setAttribute('viewBox','0 0 24 24'); s.innerHTML = ICONS[s.dataset.i] || ''; });
+
+let S = null, P = null, planKey = '', view = null, showOrder = false, showTravel = false;
+let U = 'in';
+const MM = 25.4;
+const fmtLen = v => U === 'mm' ? (v*MM).toFixed(v*MM < 100 ? 1 : 0) + ' mm' : (v < 100 ? v.toFixed(2) : v.toFixed(1)) + '″';
+const toDisp = v => U === 'mm' ? +(v*MM).toFixed(2) : +v.toFixed(3);
+const fromDisp = v => U === 'mm' ? v/MM : v;
+const areaDisp = v => U === 'mm' ? +(v*6.4516).toFixed(3) : +v.toFixed(3);
+const areaFrom = v => U === 'mm' ? v/6.4516 : v;
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', err ? 7000 : 3500);
+}
+async function api(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: body === undefined ? '{}' : JSON.stringify(body)});
+  let j = {}; try { j = await r.json(); } catch(e) {}
+  if (!r.ok || j.ok === false) { toast(j.error || ('error ' + r.status), true); throw new Error(j.error); }
+  return j;
+}
+
+// ---------- state ----------
+let refreshing = false, again = false;
+async function refresh() {
+  if (refreshing) { again = true; return; }
+  refreshing = true;
+  try {
+    S = await (await fetch('/api/state', {cache:'no-store'})).json();
+    U = S.settings.units || 'in';
+    const key = S.job ? S.job.id + ':' + S.job.planRev : '';
+    if (key !== planKey) {
+      const firstOfJob = !P || !S.job || (P && P._job !== S.job.id);
+      P = S.job ? await (await fetch('/api/plan', {cache:'no-store'})).json() : null;
+      if (P) P._job = S.job.id;
+      planKey = key;
+      if (firstOfJob) { fit(false); sel.clear(); }
+    }
+    render();
+  } catch (e) { console.error(e); toast('Screen error: ' + e.message + (e.stack ? '\n' + e.stack.split('\n')[1] : ''), true); }
+  refreshing = false;
+  if (again) { again = false; refresh(); }
+}
+function connectEvents() {
+  const es = new EventSource('/api/events');
+  es.onmessage = () => refresh();
+  es.onerror = () => { es.close(); setTimeout(connectEvents, 1500); };
+}
+
+// ---------- options ----------
+let optTimer = null;
+function opts() { return JSON.parse(JSON.stringify(S.job.options)); }
+function sendOpts(o) {
+  S.job.options = o; render();
+  clearTimeout(optTimer);
+  optTimer = setTimeout(() => api('/api/options', {options: o}).catch(()=>{}), 200);
+}
+function bindNum(id, get, set) {
+  const el = $(id);
+  el.addEventListener('change', () => {
+    if (!S || !S.job) return;
+    const v = parseFloat(el.value); if (isNaN(v)) return;
+    const o = opts(); set(o, v); sendOpts(o);
+  });
+  el._get = get;
+}
+bindNum('offX', o => toDisp(o.offX), (o, v) => o.offX = fromDisp(v));
+bindNum('offY', o => toDisp(o.offY), (o, v) => o.offY = fromDisp(v));
+bindNum('oOver', o => toDisp(o.overcut), (o, v) => o.overcut = Math.max(0, fromDisp(v)));
+bindNum('wMargin', o => toDisp(o.weed.borderMargin), (o, v) => o.weed.borderMargin = Math.max(0, fromDisp(v)));
+bindNum('wSpacing', o => toDisp(o.weed.lineSpacing), (o, v) => o.weed.lineSpacing = Math.max(0.25, fromDisp(v)));
+bindNum('wClear', o => toDisp(o.weed.clearance), (o, v) => o.weed.clearance = Math.max(0.01, fromDisp(v)));
+bindNum('wBoxM', o => toDisp(o.weed.boxMargin), (o, v) => o.weed.boxMargin = Math.max(0, fromDisp(v)));
+bindNum('wInMin', o => areaDisp(o.weed.insideMin), (o, v) => o.weed.insideMin = Math.max(0, areaFrom(v)));
+$('wBAll').onchange = e => { const o = opts(); o.weed.borderAll = e.target.value === 'all'; sendOpts(o); };
+$('oOrder').onchange = e => { const o = opts(); o.order = e.target.value; sendOpts(o); };
+$('wDir').onchange = e => { const o = opts(); if (o.weed.lines) { o.weed.lines = e.target.value; sendOpts(o); } };
+$('tR90').onclick = () => { if (!S.job) return; const o = opts(); o.rotate = ((o.rotate||0) + 90) % 360; sendOpts(o); setTimeout(()=>fit(true), 400); };
+$('tMirH').onclick = () => { if (!S.job) return; const o = opts(); o.mirrorX = !o.mirrorX; sendOpts(o); };
+$('tMirV').onclick = () => { if (!S.job) return; const o = opts(); o.mirrorY = !o.mirrorY; sendOpts(o); };
+$('wBorder').onclick = () => { if (!S.job) return; const o = opts(); o.weed.border = !o.weed.border; sendOpts(o); };
+$('wLines').onclick = () => { if (!S.job) return; const o = opts(); o.weed.lines = o.weed.lines ? '' : ($('wDir').value || 'vertical'); sendOpts(o); };
+$('wBoxes').onclick = () => { if (!S.job) return; const o = opts(); o.weed.boxes = !o.weed.boxes; sendOpts(o); };
+$('wInside').onclick = () => { if (!S.job) return; const o = opts(); o.weed.inside = !o.weed.inside; sendOpts(o); };
+$('vOrder').onclick = () => { showOrder = !showOrder; render(); };
+$('vTravel').onclick = () => { showTravel = !showTravel; render(); };
+$('vFit').onclick = () => fit(false);
+$('vOrigin').onclick = () => fit(true);
+
+// ---------- page, job size, copies ----------
+function saveMedia(patch) { api('/api/settings', Object.assign({}, S.settings, {media: Object.assign({}, S.settings.media, patch)})); }
+$('mAuto').onchange = e => saveMedia({auto: e.target.value === '1'});
+$('mW').onchange = e => saveMedia({auto: false, w: Math.max(0, fromDisp(+e.target.value || 0))});
+$('mL').onchange = e => saveMedia({auto: false, l: Math.max(0, fromDisp(+e.target.value || 0))});
+function jobSize() { // size of one copy of the shapes, on screen
+  if (!P || !P.items) return null;
+  let b = null;
+  for (const it of P.items) if (it.k === 'cut' && !it.cp) { const q = itemBox(it); b = b ? {x0: Math.min(b.x0, q.x0), y0: Math.min(b.y0, q.y0), x1: Math.max(b.x1, q.x1), y1: Math.max(b.y1, q.y1)} : q; }
+  return b && {w: b.x1 - b.x0, h: b.y1 - b.y0};
+}
+function setScale(kx, ky) { const o = opts(); o.fitMedia = false; o.scaleX = Math.max(0.001, kx); o.scaleY = Math.max(0.001, ky); sendOpts(o); }
+function curScale() { const st = S.job.stats; return {x: st.scale || 1, y: st.scaleY || 1}; }
+$('jW').onchange = () => { const z = jobSize(), k = curScale(), v = fromDisp(+$('jW').value); if (!z || !(v > 0)) return; const nx = k.x * v / z.w; setScale(nx, $('jProp').checked ? k.y * nx / k.x : k.y); };
+$('jH').onchange = () => { const z = jobSize(), k = curScale(), v = fromDisp(+$('jH').value); if (!z || !(v > 0)) return; const ny = k.y * v / z.h; setScale($('jProp').checked ? k.x * ny / k.y : k.x, ny); };
+$('jWp').onchange = () => { const k = curScale(), v = (+$('jWp').value || 100) / 100; setScale(v, $('jProp').checked ? v * k.y / k.x : k.y); };
+$('jHp').onchange = () => { const k = curScale(), v = (+$('jHp').value || 100) / 100; setScale($('jProp').checked ? v * k.x / k.y : k.x, v); };
+$('jFit').onchange = e => { const o = opts(); o.fitMedia = e.target.checked; if (!e.target.checked) { const k = curScale(); o.scaleX = k.x; o.scaleY = k.y; } sendOpts(o); setTimeout(() => fit(true), 400); };
+$('jSel').onchange = e => { const o = opts(); o.selectionOnly = e.target.checked; o.only = [...sel]; sendOpts(o); if (e.target.checked && !sel.size) toast('Select the shapes to cut first — nothing selected yet.'); };
+const intOpt = (id, key) => $(id).onchange = () => { const o = opts(); o[key] = Math.max(1, Math.round(+$(id).value || 1)); sendOpts(o); setTimeout(() => fit(true), 400); };
+intOpt('cRows', 'rows'); intOpt('cCols', 'cols'); intOpt('rRows', 'rows'); intOpt('rCols', 'cols');
+bindNum('cGapH', o => toDisp(o.gapH ?? 0.984), (o, v) => o.gapH = Math.max(0, fromDisp(v)));
+bindNum('cGapV', o => toDisp(o.gapV ?? 0.984), (o, v) => o.gapV = Math.max(0, fromDisp(v)));
+bindNum('rGapH', o => toDisp(o.gapH ?? 0.984), (o, v) => o.gapH = Math.max(0, fromDisp(v)));
+bindNum('rGapV', o => toDisp(o.gapV ?? 0.984), (o, v) => o.gapV = Math.max(0, fromDisp(v)));
+$('rLimit').onclick = () => $('cLimit').onclick();
+$('cLimit').onclick = () => {
+  const mw = S.media && S.media.w, z = jobSize();
+  if (!mw) { toast('The media width is not known — connect to the cutter or type it in Page & job size.', true); return; }
+  if (!z) return;
+  const o = opts(), gap = o.gapH ?? 0.984, room = mw - (o.offY || 0) - (o.weed.border ? 2 * o.weed.borderMargin : 0);
+  o.cols = Math.max(1, Math.floor((room + gap) / (z.w + gap)));
+  sendOpts(o); toast(o.cols + ' column' + (o.cols > 1 ? 's' : '') + ' fit across ' + fmtLen(mw) + '.'); setTimeout(() => fit(true), 400);
+};
+// Selection only: keep the cut list in step with the selection
+let onlyTimer = null;
+function syncOnly() {
+  if (!S || !S.job || !S.job.options.selectionOnly) return;
+  const cur = (S.job.options.only || []).slice().sort((a, b) => a - b).join(','), now = [...sel].sort((a, b) => a - b).join(',');
+  if (cur === now) return;
+  clearTimeout(onlyTimer);
+  onlyTimer = setTimeout(() => { const o = opts(); o.only = [...sel]; sendOpts(o); }, 250);
+}
+// cards remember whether they are folded
+document.querySelectorAll('.card.fold[data-fold]').forEach(c => {
+  try { const v = localStorage.getItem('gc.fold.' + c.dataset.fold); if (v !== null) c.classList.toggle('shut', v === '1'); } catch (e) {}
+  c.querySelector('h2').addEventListener('click', e => { if (e.target.closest('.info')) return; setTimeout(() => { try { localStorage.setItem('gc.fold.' + c.dataset.fold, c.classList.contains('shut') ? '1' : '0'); } catch (e) {} }, 0); });
+});
+
+// small pieces: program-wide limits, applied to every open job
+['sSmallW','sSmallA'].forEach(id => $(id).onchange = () => {
+  const d = Object.assign({}, S.settings.defaults, {smallSize: Math.max(0, fromDisp(+$('sSmallW').value || 0)), smallArea: Math.max(0, areaFrom(+$('sSmallA').value || 0))});
+  api('/api/settings', Object.assign({}, S.settings, {defaults: d}));
+});
+
+// ---------- files ----------
+$('btnOpen').onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => { upload(e.target.files); e.target.value = ''; };
+async function upload(files) {
+  if (!files || !files.length) return;
+  const fd = new FormData();
+  for (const f of files) fd.append('files', f, f.name);
+  const r = await fetch('/api/open', {method:'POST', body: fd});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) toast(j.error || 'could not open', true);
+  else if (j.errors && j.errors.length) toast(j.errors.join('\n'), true);
+}
+const wrap = $('wrap');
+['dragenter','dragover'].forEach(ev => wrap.addEventListener(ev, e => { e.preventDefault(); $('empty').classList.add('drop'); $('empty').style.display='flex'; }));
+['dragleave','drop'].forEach(ev => wrap.addEventListener(ev, e => { e.preventDefault(); $('empty').classList.remove('drop'); if (S && S.job) $('empty').style.display='none'; }));
+wrap.addEventListener('drop', e => upload(e.dataTransfer.files));
+
+// ---------- cutter / production ----------
+$('btnConnect').onclick = () => S.cutter.connected ? api('/api/disconnect') : api('/api/connect');
+$('btnRead').onclick = () => api('/api/connect');
+$('btnFrame').onclick = () => api('/api/frame').then(() => toast('Framing the job with the tool up…'));
+$('btnStop').onclick = () => api('/api/stop');
+$('btnCut').onclick = () => {
+  if (!S.job) return;
+  const st = S.job.stats, c = condInfo(currentCond());
+  $('cutTitle').textContent = 'Cut ' + S.job.name + '?';
+  let warn = '';
+  if (st.marks) warn += '<p class="warn">This file has registration marks. This version does not read them yet — the cut will NOT be lined up with a print. Fine for plain vinyl; for print-and-cut use Cutting Master 3 for now.</p>';
+  if (S.job.dups) warn += '<p class="warn">' + S.job.dups + ' duplicate cut line' + (S.job.dups > 1 ? 's' : '') + ' will be cut twice. Cancel and press <b>Delete duplicates</b> to remove ' + (S.job.dups > 1 ? 'them' : 'it') + '.</p>';
+  if (st.small) warn += '<p class="warn">' + st.small + ' small piece' + (st.small>1?'s':'') + ' (pink) may lift when weeding.</p>';
+  $('cutBody').innerHTML = '<div class="kv"><span>Shapes</span><span>' + st.shapes + (st.weed ? ' + ' + st.weed + ' weeding' : '') + '</span><span>Size</span><span>' + fmtLen(st.w) + ' × ' + fmtLen(st.h) + '</span><span>Condition</span><span>' + (S.settings.condition ? (c ? 'No. ' + c.no + ' — speed ' + c.speed + ', force ' + c.force + ', ' + c.tool : 'No. ' + S.settings.condition) : 'Off — the cutter\'s own (No. ' + (S.cutter.condition || '?') + ')') + '</span></div>' + warn;
+  $('dlgCut').showModal();
+};
+$('cutNo').onclick = () => $('dlgCut').close();
+$('cutYes').onclick = () => { $('dlgCut').close(); api('/api/cut?dry=0'); };
+function currentCond() { return (S.settings.condition || S.cutter.condition || 0); }
+function setCond(n) { api('/api/settings', Object.assign({}, S.settings, {condition: n})); }
+[['oSpeed','speed'],['oAccel','accel'],['oForce','force']].forEach(([id, k]) => $(id).onchange = async () => {
+  const v = Math.round(+$(id).value);
+  try { await api('/api/condset', {field: k, value: v}); toast(k + ' set to ' + v + ' on the cutter'); } catch (e) { render(); }
+});
+$('pPos').onchange = e => { const o = opts(); o.position = e.target.value; sendOpts(o); setTimeout(() => fit(true), 400); };
+$('pRot').onchange = e => { const o = opts(); o.rotate = +e.target.value; sendOpts(o); setTimeout(() => fit(false), 400); };
+$('pMir').onchange = e => { const o = opts(); o.mirrorX = e.target.value === 'h'; o.mirrorY = e.target.value === 'v'; sendOpts(o); };
+const BLADES = {CB09U: 'Standard blade for colour adhesive vinyl — media up to 0.25 mm thick.', CB15U: 'Blade for thicker media (sandblast, reflective, rubber).', 'CB09U-K60': 'Long-life standard blade for vinyl.'};
+function condInfo(n) { return (S.cutter.conditions || []).find(c => c.no === n); }
+
+// ---------- settings ----------
+$('btnSettings').onclick = () => {
+  const s = S.settings;
+  $('sAddr').value = s.addr; $('sAuto').checked = s.autoConnect; $('sPoll').value = s.pollSeconds;
+  $('sUnits').value = s.units; $('sBlock').value = s.blockSize; $('sConn').value = s.connBytes;
+  $('sTheme').value = s.theme || 'light';
+  const ad = s.advanced || {};
+  $('aLayer').value = ad.afterLayer || 'await'; $('aTile').value = ad.afterTile || 'pause'; $('aJob').value = ad.afterJob || 'feed'; $('aFeed').value = toDisp(ad.feedPastIn ?? 0.5);
+  $('aDir').value = ad.direction || 'doc'; $('aUnint').checked = !!ad.splitSend; $('aWeld').checked = !!ad.weld; $('aStroke').checked = !!ad.strokeOutlines;
+  $('aMarks').checked = !ad.ignoreMarks;
+
+  $('dlgSettings').showModal();
+};
+$('sCancel').onclick = () => { $('dlgSettings').close(); applyTheme(); };
+$('sTheme').onchange = e => { document.body.classList.toggle('light', e.target.value === 'light'); draw(); };
+function applyTheme() { document.body.classList.toggle('light', !S || S.settings.theme !== 'dark'); }
+$('sSave').onclick = async () => {
+  const s = Object.assign({}, S.settings, {addr: $('sAddr').value.trim(), autoConnect: $('sAuto').checked,
+    pollSeconds: +$('sPoll').value || 3, units: $('sUnits').value, blockSize: +$('sBlock').value || 1900, connBytes: +$('sConn').value || 24000,
+    theme: $('sTheme').value,
+    advanced: Object.assign({}, S.settings.advanced, {afterLayer: $('aLayer').value, afterTile: $('aTile').value, afterJob: $('aJob').value, feedPastIn: Math.max(0, fromDisp(parseFloat($('aFeed').value) || 0)),
+      direction: $('aDir').value, splitSend: $('aUnint').checked, weld: $('aWeld').checked, strokeOutlines: $('aStroke').checked, ignoreMarks: !$('aMarks').checked})});
+
+  await api('/api/settings', s); $('dlgSettings').close();
+};
+document.querySelectorAll('#unitsToggle button').forEach(b => b.onclick = () => api('/api/settings', Object.assign({}, S.settings, {units: b.dataset.u})));
+$('btnQuit').onclick = () => { if (S.run.busy && !confirm('A job is being sent. Close anyway?')) return; api('/api/quit'); };
+
+// tabs and folding cards
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tabpane').forEach(x => x.classList.toggle('on', x.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'hist') loadHistory();
+});
+document.querySelectorAll('.card.fold>h2').forEach(h => h.onclick = e => { if (e.target.closest('.info')) return; h.parentElement.classList.toggle('shut'); });
+async function loadHistory() {
+  const h = await (await fetch('/api/history')).json();
+  $('histBody').innerHTML = (h || []).map(x => '<tr><td>' + new Date(x.time).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) +
+    '</td><td>' + esc(x.file) + '</td><td>' + x.kind + ' · ' + x.result + '</td><td class="num">' + x.cutInch + '</td></tr>').join('') || '<tr><td colspan=4 class="muted">No jobs yet.</td></tr>';
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- render ----------
+function render() {
+  if (!S) return;
+  applyTheme();
+  $('ver').textContent = 'v' + S.version;
+  const c = S.cutter, run = S.run;
+  $('connDot').className = 'dot' + (c.connected ? ' on' : (c.error ? ' err' : ''));
+  $('connText').textContent = c.checking ? 'connecting…' : (c.connected ? 'connected' : 'not connected');
+  $('btnConnect').textContent = c.connected ? 'Disconnect' : 'Connect';
+  const pill = $('statePill');
+  if (run.busy) { pill.textContent = run.waiting ? 'cutting' : 'sending'; pill.className = 'chip run'; }
+  else if (c.connected) { pill.textContent = shortStatus(c); pill.title = c.statusText || ''; pill.className = 'chip ' + (c.status === '0' ? 'idle' : 'busy'); }
+  else { pill.textContent = 'offline'; pill.className = 'chip'; }
+  document.querySelectorAll('#unitsToggle button').forEach(b => b.classList.toggle('on', b.dataset.u === U));
+  $('cutAddr').textContent = S.settings.addr;
+  $('cStatus').textContent = c.connected ? shortStatus(c) : ''; $('cStatus').title = c.statusText || '';
+  $('cModel').textContent = c.connected ? (c.model || '—') : '';
+  $('cErr').textContent = !c.connected && c.error ? '⚠ cannot reach the cutter' : '';
+  $('cErr').title = c.error || '';
+  // conditions: Off · 1–8
+  const cur = S.settings.condition || 0;
+  $('cSeg').innerHTML = ['Off',1,2,3,4,5,6,7,8].map((n, i) => '<button data-c="' + i + '" class="' + (i === cur ? 'on' : '') + (i && i === c.condition ? ' cur' : '') + '" title="' + (i ? (condInfo(i) ? 'No. ' + i + ': ' + condInfo(i).tool + ', speed ' + condInfo(i).speed + ', force ' + condInfo(i).force : 'No. ' + i) : 'Use the condition selected on the cutter') + '">' + n + '</button>').join('');
+  $('cSeg').querySelectorAll('button').forEach(b => b.onclick = () => setCond(+b.dataset.c));
+  const ci = condInfo(cur || c.condition);
+  $('cTool').innerHTML = ci ? '<div class="blade"><svg viewBox="0 0 20 60" width="14" height="52"><rect x="5" y="2" width="10" height="26" rx="2" fill="currentColor" opacity=".7"/><rect x="3" y="20" width="14" height="4" fill="currentColor"/><rect x="5" y="40" width="10" height="10" rx="2" fill="#2563eb"/><path d="M8 28h4v18l-2 10-2-10z" fill="currentColor" opacity=".45"/></svg></div>' +
+    '<div><b>' + (cur ? 'No. ' + cur : 'Off — cutter uses No. ' + (c.condition || '?')) + '</b> · tool ' + esc(ci.tool) + '</div><div class="muted">' + esc(BLADES[ci.tool] || '') + '</div>'
+    : '<div class="small muted" style="grid-column:1/3">' + (c.connected ? '' : 'Connect to read the conditions from the cutter.') + '</div>';
+  // the cutter's own values for this condition (writing them back comes with the next capture)
+  [['oSpeed','speed'],['oAccel','accel'],['oForce','force'],['oOffset','offset']].forEach(([id, k]) => {
+    if (document.activeElement !== $(id)) $(id).value = ci ? ci[k] : '';
+    $(id).placeholder = '—';
+    $(id).readOnly = !ci || k === 'offset';
+    $(id).title = !ci ? 'Read from the cutter when connected and ready'
+      : k === 'offset' ? 'Read from the cutter. Changing the offset from here comes once its command is confirmed.'
+      : 'Condition ' + (cur || c.condition) + ' on the cutter. Changing it here changes the cutter\'s own setting.';
+  });
+
+  if (document.activeElement !== $('sSmallW')) $('sSmallW').value = toDisp(S.settings.defaults.smallSize || 0);
+  if (document.activeElement !== $('sSmallA')) $('sSmallA').value = areaDisp(S.settings.defaults.smallArea || 0);
+  // media
+  const md = S.settings.media || {}, mw = S.media ? S.media.w : 0, ml = S.media ? S.media.l : 0;
+  if (document.activeElement !== $('mAuto')) $('mAuto').value = md.auto ? '1' : '0';
+  if (document.activeElement !== $('mW')) $('mW').value = mw ? toDisp(mw) : '';
+  if (document.activeElement !== $('mL')) $('mL').value = ml ? toDisp(ml) : '';
+  $('mInfo').textContent = md.auto ? (c.mediaW ? 'Cutter reports ' + fmtLen(c.mediaW) + ' wide × ' + fmtLen(c.mediaL) + ' long.' : (c.connected ? (c.status === '0' ? 'Reading the media size from the cutter…' : 'The cutter is not ready (' + (c.statusText || c.status) + '). The media size is read as soon as it is ready.') : 'Connect to read the media size from the cutter.')) : 'Custom size.';
+
+  // jobs
+  $('queueCount').textContent = S.jobs && S.jobs.length ? S.jobs.length + ' open' : '';
+  $('queueList').innerHTML = (S.jobs || []).map(j => '<div class="q' + (j.id === S.current ? ' cur' : '') + '" data-id="' + j.id + '" title="' + esc(j.name) + (j.cuts ? ' — cut ' + j.cuts + '×' : '') + '"><span class="st ' + (j.status||'') + '"></span><div style="min-width:0"><div class="nm">' + esc(j.name) + '</div><div class="meta">' +
+    '<b>' + fmtLen(j.w) + ' × ' + fmtLen(j.h) + '</b><br>' + (j.marks ? j.marks + ' marks' : 'no marks') + ' · ×' + (j.qty || 1) +
+    '</div></div><button class="x" data-rm="' + j.id + '" title="Close">✕</button></div>').join('') || '<div class="small muted">No files open.</div>';
+  document.querySelectorAll('#queueList .q').forEach(el => el.onclick = e => {
+    if (e.target.dataset.rm) { api('/api/queue/remove', {id: +e.target.dataset.rm}); return; }
+    api('/api/queue/select', {id: +el.dataset.id});
+  });
+
+  const job = S.job;
+  $('eMarks').style.display = job && job.stats && job.stats.marks ? '' : 'none';
+  $('jSize').innerHTML = job && job.stats ? fmtLen(job.stats.w) + ' × ' + fmtLen(job.stats.h) + (job.stats.reg ? '<small>marks</small>' : '') : '';
+  $('empty').style.display = job ? 'none' : 'flex';
+  $('legend').style.display = job ? 'flex' : 'none';
+  ['tR90','tMirH','tMirV','wBorder','wLines','wBoxes','wInside','btnFrame','btnCut','rRows','rCols','rLimit','rGapH','rGapV'].forEach(id => $(id).disabled = !job);
+  $('btnFrame').disabled = $('btnCut').disabled = !job || run.busy;
+  $('btnStop').disabled = !run.busy;
+  document.querySelectorAll('.unit').forEach(e => e.textContent = U === 'mm' ? 'mm' : 'in');
+  document.querySelectorAll('.unit2').forEach(e => e.textContent = U === 'mm' ? 'cm²' : 'sq in');
+  $('vOrder').classList.toggle('on', showOrder); $('vTravel').classList.toggle('on', showTravel);
+
+  if (job) {
+    const o = job.options;
+    ['offX','offY','oOver','wMargin','wSpacing','wClear','wBoxM','wInMin'].forEach(id => { const el = $(id); if (document.activeElement !== el) el.value = el._get(o); });
+    if (document.activeElement !== $('oOrder')) $('oOrder').value = o.order || 'inside';
+    if (o.weed.lines) $('wDir').value = o.weed.lines;
+    if (document.activeElement !== $('wBAll')) $('wBAll').value = o.weed.borderAll ? 'all' : 'each';
+    $('wBorder').classList.toggle('on', !!o.weed.border);
+    $('wLines').classList.toggle('on', !!o.weed.lines);
+    $('wBoxes').classList.toggle('on', !!o.weed.boxes);
+    $('wInside').classList.toggle('on', !!o.weed.inside);
+    $('tMirH').classList.toggle('on', !!o.mirrorX); $('tMirV').classList.toggle('on', !!o.mirrorY);
+    if (document.activeElement !== $('pPos')) $('pPos').value = o.position || 'job';
+    const z = jobSize(), k = curScale(), notFocused = id => document.activeElement !== $(id);
+    if (z) { if (notFocused('jW')) $('jW').value = toDisp(z.w); if (notFocused('jH')) $('jH').value = toDisp(z.h); }
+    if (notFocused('jWp')) $('jWp').value = +(k.x * 100).toFixed(1); if (notFocused('jHp')) $('jHp').value = +(k.y * 100).toFixed(1);
+    $('jFit').checked = !!o.fitMedia; $('jSel').checked = !!o.selectionOnly;
+    if (notFocused('cRows')) $('cRows').value = o.rows || 1; if (notFocused('cCols')) $('cCols').value = o.cols || 1;
+    if (notFocused('rRows')) $('rRows').value = o.rows || 1; if (notFocused('rCols')) $('rCols').value = o.cols || 1;
+    ['cGapH','cGapV','rGapH','rGapV'].forEach(id => { if (notFocused(id)) $(id).value = $(id)._get(o); });
+    if (document.activeElement !== $('pRot')) $('pRot').value = String(o.rotate || 0);
+    if (document.activeElement !== $('pMir')) $('pMir').value = o.mirrorX ? 'h' : o.mirrorY ? 'v' : 'none';
+    // layers
+    const layRows = job.layers.map(l => '<div class="lay' + (l.marks ? ' mk' : '') + '">' + (l.marks ? '<span class="swb" style="background:#f59e0b"></span>' : '<label class="swb" title="Click to change the colour · right-click to go back to the file colour" style="background:' + layerColor(l.name, l.color) + '" data-layer="' + esc(l.name) + '"><input type="color" value="' + toHex(layerColor(l.name, l.color)) + '"></label>') + '<span class="nm" title="' + esc(l.name) + '">' + esc(l.marks ? '⊕ ' + l.name : l.name) +
+      '</span><span class="cnt">' + l.count + '</span>' + (l.marks ? '<span class="small muted">marks</span>' : '<select data-layer="' + esc(l.name) + '"><option value="1"' + (l.cut ? ' selected' : '') + '>cut</option><option value="0"' + (!l.cut ? ' selected' : '') + '>skip</option></select>') + '</div>');
+    // weeding border: its own layer, under the cut layers (before the mark layers), with its margin
+    if (o.weed.border) {
+            const bc = LC['Border'] || pal().weed;
+      const row = '<div class="lay brd"><label class="swb" title="Click to change the colour · right-click to go back" style="background:' + bc + '" data-layer="Border"><input type="color" value="' + toHex(bc) + '"></label>' +
+        '<span class="nm">Border <span class="bmw" title="Space between the job and the border">margin <input type="number" id="layBM" step="0.05" min="0" value="' + toDisp(o.weed.borderMargin) + '"> ' + U + '</span></span>' +
+        '<select id="layBS" title="Switch the border off"><option value="1" selected>cut</option><option value="0">off</option></select></div>';
+      const firstMk = job.layers.findIndex(l => l.marks);
+      layRows.splice(firstMk < 0 ? layRows.length : firstMk, 0, row);
+    }
+    if (!$('layerList').contains(document.activeElement) || document.activeElement.id !== 'layBM') $('layerList').innerHTML = layRows.join('');
+    if ($('layBM')) {
+      $('layBM').onchange = e => { const v = parseFloat(e.target.value); if (isNaN(v)) return; const o2 = opts(); o2.weed.borderMargin = Math.max(0, fromDisp(v)); sendOpts(o2); };
+      $('layBS').onchange = e => { if (e.target.value === '0') { const o2 = opts(); o2.weed.border = false; sendOpts(o2); } };
+    }
+    document.querySelectorAll('#layerList label.swb').forEach(lb => {
+      const inp = lb.querySelector('input');
+      inp.oninput = () => { LC[lb.dataset.layer] = inp.value; lb.style.background = inp.value; saveLC(); draw(); };
+      lb.oncontextmenu = e => { e.preventDefault(); delete LC[lb.dataset.layer]; saveLC(); render(); };
+    });
+    document.querySelectorAll('#layerList select').forEach(s => s.onchange = () => { const o = opts(); o.layers = o.layers || {}; o.layers[s.dataset.layer] = s.value === '1'; sendOpts(o); });
+    // stats
+    const st = job.stats;
+    $('pShapes').textContent = st.shapes + (st.small ? ' (' + st.small + ' small)' : '');
+    $('pWeed').textContent = st.weed || '—';
+    $('pCut').textContent = fmtLen(st.cutLen);
+    $('pTravel').textContent = fmtLen(st.travel);
+    $('pTime').textContent = estimate(st);
+    $('fFile').innerHTML = '<b>' + esc(job.name) + '</b> · ' + esc(job.format);
+    $('fSize').textContent = fmtLen(st.w) + ' × ' + fmtLen(st.h);
+    $('fCut').textContent = 'cut ' + fmtLen(st.cutLen);
+    // warnings
+    const w = [...(job.warnings || [])];
+    if (st.reg) w.push('Registration marks: ' + st.reg.count + ' marks, ' + fmtLen(st.reg.distY) + ' × ' + fmtLen(st.reg.distX) + ' apart. Load the print so the lower-right mark (as shown here) is near the front right — the cutter finds the marks first, then cuts in line with the print. Size, copies and placement are set by the marks; Rotate / Flip turn the marks with the job, so load the print turned the same way.');
+    if (st.reg && st.reg.rows > 2) w.push('Long job: ' + st.reg.rows + ' rows of marks, one every ' + fmtLen(st.reg.interval) + ' — ' + (st.reg.rows - 1) + ' sections. The cutter reads the marks of each section and cuts it, then goes on to the next (as Onyx does).');
+    if (st.marks && !st.reg) w.push('This file has ' + st.marks + ' registration marks, but cutting by marks is switched off (Settings) — or they are not a 4-corner Cutting Master set — so it is cut by position only.');
+
+    if (S.media && S.media.w && st.bounds && (st.bounds.Min.X < -S.media.w - 0.001)) w.push('The job is ' + fmtLen(st.w) + ' wide — wider than the ' + fmtLen(S.media.w) + ' media. Scale it, use fewer columns, or rotate it.');
+    if (job.dups) w.push({t: job.dups + ' duplicate cut line' + (job.dups > 1 ? 's' : '') + ' (orange, dashed) ' + (job.dupsKept ? '— kept, will be cut twice.' : '— on top of another line, would be cut twice.'), a: [['Select', 'selDups'], ['Delete duplicates', 'delDups']]});
+    if (st.small) w.push({t: st.small + ' small piece' + (st.small > 1 ? 's' : '') + ' (pink box) — narrower or smaller than the limits above; may lift when weeding.', a: [['Select', 'selSmall']]});
+    $('warnCard').style.display = w.length ? '' : 'none';
+    $('warnCount').style.display = w.length ? '' : 'none'; $('warnCount').textContent = w.length + ' to check';
+    $('warnList').innerHTML = w.map(x => typeof x === 'string' ? '<li>' + esc(x) + '</li>' :
+      '<li>' + esc(x.t) + '<div class="row" style="gap:6px;margin-top:4px">' + x.a.map(([l, act]) => '<button class="wact" data-act="' + act + '" style="padding:2px 9px;font-size:11.5px">' + l + '</button>').join('') + '</div></li>').join('');
+    $('warnList').querySelectorAll('.wact').forEach(b => b.onclick = () => {
+      if (b.dataset.act === 'delDups') edit('deletedups');
+      if (b.dataset.act === 'selDups') { sel = new Set(P.items.filter(i => i.d).map(i => i.src)); render(); }
+      if (b.dataset.act === 'selSmall') { sel = new Set(P.items.filter(i => i.s && i.src >= 0).map(i => i.src)); render(); }
+    });
+    const info = Object.entries(job.info || {});
+    $('infoKV').innerHTML = info.length ? info.map(([k, v]) => '<span>' + esc(k) + '</span><span>' + esc(v) + '</span>').join('') : '<span class="muted">—</span><span></span>';
+  } else {
+    $('layerList').innerHTML = '<div class="small muted">Open a file.</div>';
+    ['jW','jH','jWp','jHp'].forEach(id => $(id).value = '');
+    ['pShapes','pWeed','pCut','pTravel','pTime'].forEach(id => $(id).textContent = '—');
+    $('fFile').textContent = 'No file'; $('fSize').textContent = ''; $('fCut').textContent = '';
+    $('warnCard').style.display = 'none'; $('warnCount').style.display = 'none';
+  }
+  // production
+  const ph = $('phase');
+  if (run.busy) {
+    const m = run.message || '';
+    ph.textContent = run.kind === 'cut' ? (/mark/.test(m) ? 'Reading marks…' : run.waiting || (run.total && run.sent >= run.total) ? 'Cutting…' : 'Sending…') : run.kind === 'dry' ? 'Dry run…' : 'Framing…';
+    ph.className = 'phase run';
+    $('phaseMsg').textContent = run.message || '';
+    $('prog').style.width = (run.total ? Math.round(100 * run.sent / run.total) : 3) + '%';
+  } else {
+    const msg = (job && run.jobId === job.id) ? (run.message || '') : '';
+    ph.textContent = !job ? 'No job' : msg.startsWith('failed') ? 'Failed' : msg === 'stopped' ? 'Stopped' : msg === 'finished' ? 'Done' : 'Ready';
+    ph.className = 'phase' + (msg.startsWith('failed') || msg === 'stopped' ? ' err' : msg === 'finished' ? ' done' : '');
+    $('phaseMsg').textContent = msg.startsWith('failed') ? msg.slice(8) : (job && !c.connected ? 'Not connected to the cutter.' : '');
+    $('prog').style.width = msg === 'finished' ? '100%' : '0';
+  }
+  tickTimer();
+  // duplicate cut lines
+  const nd = job ? job.dups : 0;
+  $('dupBar').style.display = nd && !job.dupsKept ? 'flex' : 'none';
+  $('dupText').textContent = nd + ' duplicate cut line' + (nd > 1 ? 's' : '') + ' (orange, dashed) — ' + (nd > 1 ? 'they lie' : 'it lies') + ' on top of another line and would be cut twice.';
+  updateEditBar();
+  // log
+  const lg = $('log'), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 8;
+  lg.innerHTML = (S.log || []).map(l => '<div><span class="t">' + esc(l.slice(0, 8)) + '</span>' + esc(l.slice(8)) + '</div>').join('');
+  if (atEnd) lg.scrollTop = lg.scrollHeight;
+  draw();
+}
+
+function mmss(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+function estimate(st) { return st && st.est ? '~' + mmss(st.est) : '—'; }
+function clockAt(d) { return d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
+// big timer: estimate before, countdown while cutting, real time after
+function tickTimer() {
+  if (!S) return;
+  const run = S.run, job = S.job, st = job && job.stats, el = $('timer');
+  let big = '—', sub = '', cls = 'timer';
+  if (run.busy && run.kind === 'cut' && run.est > 0) {
+    const gone = (Date.now() - new Date(run.started).getTime()) / 1000, left = run.est - gone;
+    if (left >= 0) {
+      big = mmss(left); cls += ' run';
+      sub = 'left · ' + mmss(gone) + ' gone<br>done ≈ ' + clockAt(new Date(Date.now() + left * 1000));
+    } else {
+      big = '+' + mmss(-left); cls += ' over';
+      sub = 'over the estimate<br>' + mmss(gone) + ' so far';
+    }
+  } else if (run.busy) {
+    big = mmss((Date.now() - new Date(run.started).getTime()) / 1000); sub = run.kind;
+  } else if (job && run.jobId === job.id && run.message === 'finished' && run.est > 0) {
+    big = mmss(run.est); cls += ' done'; sub = 'real time<br>estimate now ' + estimate(st);
+  } else if (st && st.est) {
+    big = mmss(st.est); sub = 'estimated' + (st.reg ? '<br>incl. reading marks' : '') + '<br>done ≈ ' + clockAt(new Date(Date.now() + st.est * 1000));
+  }
+  $('tBig').textContent = big; $('tSub').innerHTML = sub; el.className = cls;
+}
+setInterval(tickTimer, 1000);
+
+// ---------- canvas ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let sel = new Set();            // selected drawing path indexes (src)
+let moveOff = null;             // live drag offset {dx,dy} in inches
+let boxSel = null;              // {x0,y0,x1,y1} screen px
+let spaceDown = false;
+
+// ---------- rulers: Y across along the top, X along the feed down the left, from the origin ----------
+let mouseAt = null;
+const RT = 20, RL = 26; // ruler sizes (px)
+function niceStep(pxPerUnit) {
+  const want = 70 / pxPerUnit, p = Math.pow(10, Math.floor(Math.log10(want)));
+  for (const m of [1, 2, 5, 10]) if (m * p >= want) return m * p;
+  return 10 * p;
+}
+function drawRulers() {
+  if (!view) return;
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, C = pal();
+  const light = document.body.classList.contains('light');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = light ? '#f3f5f8' : '#11161d', ink = light ? '#5b6777' : '#8b97a7', line = light ? '#c9d1db' : '#2a3441';
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, r.width, RT); ctx.fillRect(0, 0, RL, r.height);
+  const k = U === 'mm' ? 25.4 : 1, ppu = view.s / k; // pixels per display unit
+  const major = niceStep(ppu), minor = major / (String(major).startsWith('2') ? 4 : 5);
+  const dec = major < 1 ? (major < 0.1 ? 2 : 1) : 0;
+  ctx.font = '10px Segoe UI, sans-serif'; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1;
+  // top and bottom: Y = distance left of the origin
+  const yA = -wx(r.width) * k, yB = -wx(RL) * k;
+  const hRuler = (y0, down) => {
+    ctx.beginPath();
+    for (let v = Math.floor(Math.min(yA, yB) / minor) * minor; v <= Math.max(yA, yB); v += minor) {
+      const px = Math.round(sx(-v / k)) + .5; if (px < RL) continue;
+      const isMaj = Math.abs(v / major - Math.round(v / major)) < 1e-6, len = isMaj ? 9 : 4;
+      if (down) { ctx.moveTo(px, y0 + RT); ctx.lineTo(px, y0 + RT - len); } else { ctx.moveTo(px, y0); ctx.lineTo(px, y0 + len); }
+      if (isMaj) ctx.fillText((+v.toFixed(dec)).toString(), px + 3, y0 + (down ? 10 : 16));
+    }
+    ctx.stroke();
+  };
+  ctx.fillStyle = bg; ctx.fillRect(0, r.height - RT, r.width, RT); ctx.fillStyle = ink;
+  hRuler(0, true); hRuler(r.height - RT, false);
+  // left: X = distance along the feed from the origin
+  const xA = wy(r.height - RT) * k, xB = wy(RT) * k;
+  ctx.beginPath();
+  for (let v = Math.floor(Math.min(xA, xB) / minor) * minor; v <= Math.max(xA, xB); v += minor) {
+    const py = Math.round(sy(v / k)) + .5; if (py < RT || py > r.height - RT) continue;
+    const isMaj = Math.abs(v / major - Math.round(v / major)) < 1e-6;
+    ctx.moveTo(RL, py); ctx.lineTo(RL - (isMaj ? 9 : 4), py);
+    if (isMaj) { ctx.save(); ctx.translate(10, py - 3); ctx.rotate(-Math.PI / 2); ctx.fillText((+v.toFixed(dec)).toString(), 0, 0); ctx.restore(); }
+  }
+  ctx.stroke();
+  // origin on the rulers, the selection's extent, the mouse
+  ctx.fillStyle = C.y; const ox = sx(0); if (ox > RL) { ctx.fillRect(ox - 1, 0, 2, RT); ctx.fillRect(ox - 1, r.height - RT, 2, RT); }
+  ctx.fillStyle = C.x; const oy = sy(0); if (oy > RT) ctx.fillRect(0, oy - 1, RL, 2);
+  const b = (typeof sel !== 'undefined' && sel.size && P) ? selBox() : null;
+  if (b) {
+    ctx.fillStyle = light ? 'rgba(31,111,219,.18)' : 'rgba(90,162,255,.22)';
+    ctx.fillRect(Math.max(RL, sx(b.x0)), 0, sx(b.x1) - Math.max(RL, sx(b.x0)), RT);
+    ctx.fillRect(Math.max(RL, sx(b.x0)), r.height - RT, sx(b.x1) - Math.max(RL, sx(b.x0)), RT);
+    ctx.fillRect(0, Math.max(RT, sy(b.y1)), RL, sy(b.y0) - Math.max(RT, sy(b.y1)));
+  }
+  if (mouseAt) {
+    ctx.strokeStyle = C.sel; ctx.beginPath();
+    if (mouseAt.px > RL) { ctx.moveTo(mouseAt.px + .5, 0); ctx.lineTo(mouseAt.px + .5, RT); ctx.moveTo(mouseAt.px + .5, r.height - RT); ctx.lineTo(mouseAt.px + .5, r.height); }
+    if (mouseAt.py > RT) { ctx.moveTo(0, mouseAt.py + .5); ctx.lineTo(RL, mouseAt.py + .5); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = line; ctx.beginPath(); ctx.moveTo(RL, RT + .5); ctx.lineTo(r.width, RT + .5); ctx.moveTo(RL, r.height - RT - .5); ctx.lineTo(r.width, r.height - RT - .5); ctx.moveTo(RL + .5, RT); ctx.lineTo(RL + .5, r.height - RT); ctx.stroke();
+  ctx.fillStyle = bg; ctx.fillRect(0, r.height - RT, RL, RT);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, RL, RT);
+  ctx.fillStyle = ink; ctx.font = '600 9px Segoe UI, sans-serif'; ctx.fillText(U, 5, 13);
+}
+function pal() {
+  const light = document.body.classList.contains('light');
+  return light ? {grid:'#dfe4ea', grid12:'#c9d1db', cut:'#1f2937', job:'#a8b3c0', weed:'#dc2626', inside:'#2563eb', small:'#db2777', dup:'#ea580c', mark:'#d97706', sel:'#1f6fdb', travel:'rgba(37,99,235,.5)', label:'#6a7686', x:'#dc2626', y:'#16a34a'}
+               : {grid:'#151b23', grid12:'#1f2833', cut:'#e6ebf2', job:'#3b4858', weed:'#f87171', inside:'#60a5fa', small:'#f472b6', dup:'#fb923c', mark:'#f59e0b', sel:'#5aa2ff', travel:'rgba(96,165,250,.55)', label:'#7f8b9b', x:'#ef4444', y:'#22c55e'};
+}
+// layer colours chosen by the user (kept between sessions)
+let LC = {};
+try { LC = JSON.parse(localStorage.getItem('gc.layerColors') || '{}') || {}; } catch (e) { LC = {}; }
+function saveLC() { try { localStorage.setItem('gc.layerColors', JSON.stringify(LC)); } catch (e) {} }
+function layerColor(name, c) { return LC[name] || dispColor(c); }
+function toHex(c) { return /^#[0-9a-f]{6}$/i.test(c) ? c : '#e6ebf2'; }
+function shortStatus(c) {
+  const n = parseInt(c.status, 10);
+  if (c.status === '0') return 'ready';
+  if (c.status === '8') return 'cutting';
+  if (c.status === '4') return 'not ready';
+  if (!isNaN(n) && (n & 64)) return 'paused on cutter';
+  return c.statusText || '—';
+}
+function dispColor(c) {
+  const light = document.body.classList.contains('light');
+  if (!c || !/^#[0-9a-f]{6}$/i.test(c)) return pal().cut;
+  const r = parseInt(c.slice(1,3),16), g = parseInt(c.slice(3,5),16), b = parseInt(c.slice(5,7),16), l = 0.299*r + 0.587*g + 0.114*b;
+  if (!light && l < 90) return pal().cut;
+  if (light && l > 200) return pal().cut;
+  return c;
+}
+function bounds(withOrigin) {
+  if (!P || !P.bounds) return {x0:-12, y0:0, x1:0, y1:12};
+  let b = P.bounds, x0 = b.Min.X, y0 = b.Min.Y, x1 = b.Max.X, y1 = b.Max.Y;
+  for (const m of (P.marks || [])) { x0 = Math.min(x0, m.box.Min.X); y0 = Math.min(y0, m.box.Min.Y); x1 = Math.max(x1, m.box.Max.X); y1 = Math.max(y1, m.box.Max.Y); }
+  if (withOrigin) { x1 = Math.max(x1, 0); y0 = Math.min(y0, 0); }
+  return {x0, y0, x1, y1};
+}
+function fit(withOrigin) {
+  const r = cv.getBoundingClientRect(); if (!r.width) return;
+  const b = bounds(withOrigin), pad = 44;
+  const w = Math.max(b.x1 - b.x0, 0.5), h = Math.max(b.y1 - b.y0, 0.5);
+  const s = Math.min((r.width - 2*pad) / w, (r.height - 2*pad) / h);
+  view = {s, ox: (r.width - w*s)/2 - b.x0*s, oy: (r.height + h*s)/2 + b.y0*s};
+  draw();
+}
+const sx = x => view.ox + x * view.s, sy = y => view.oy - y * view.s;
+const wx = px => (px - view.ox) / view.s, wy = py => (view.oy - py) / view.s;
+
+// every editable shape: cut ones and those left out by Selection only
+function shapes() { return P ? P.items.filter(i => i.k === 'cut' && i.src >= 0).concat((P.skipped || []).filter(i => i.src >= 0)) : []; }
+function itemBox(it) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const p = it.p;
+  for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i+1]); y1 = Math.max(y1, p[i+1]); }
+  return {x0, y0, x1, y1};
+}
+function selBox() {
+  if (!P || !sel.size) return null;
+  let b = null;
+  for (const it of shapes()) if (sel.has(it.src)) {
+    const q = itemBox(it);
+    b = b ? {x0: Math.min(b.x0, q.x0), y0: Math.min(b.y0, q.y0), x1: Math.max(b.x1, q.x1), y1: Math.max(b.y1, q.y1)} : q;
+  }
+  return b;
+}
+function pathOf(it, off) {
+  const p = it.p, dx = off ? off.dx : 0, dy = off ? off.dy : 0;
+  ctx.beginPath(); ctx.moveTo(sx(p[0] + dx), sy(p[1] + dy));
+  for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i] + dx), sy(p[i+1] + dy));
+  if (it.c) ctx.closePath();
+}
+function draw() { drawScene(); drawRulers(); }
+function drawScene() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  if (!view) { if (P) fit(false); if (!view) return; }
+  const C = pal(), s = view.s;
+  // grid (every inch / 6 / 12)
+  const step = s > 30 ? 1 : s > 6 ? 6 : 12;
+  ctx.lineWidth = 1;
+  const gx0 = Math.floor(wx(0)/step)*step, gx1 = wx(r.width), gy0 = Math.floor(wy(r.height)/step)*step, gy1 = wy(0);
+  for (let x = gx0; x <= gx1; x += step) { ctx.strokeStyle = (Math.round(x) % 12 === 0) ? C.grid12 : C.grid; ctx.beginPath(); ctx.moveTo(Math.round(sx(x))+.5, 0); ctx.lineTo(Math.round(sx(x))+.5, r.height); ctx.stroke(); }
+  for (let y = gy0; y <= gy1; y += step) { ctx.strokeStyle = (Math.round(y) % 12 === 0) ? C.grid12 : C.grid; ctx.beginPath(); ctx.moveTo(0, Math.round(sy(y))+.5); ctx.lineTo(r.width, Math.round(sy(y))+.5); ctx.stroke(); }
+  // origin: the cutter's front-right corner. X runs up (feed), Y to the left.
+  const o = {x: sx(0), y: sy(0)};
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = C.x; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x, o.y - 46); ctx.lineTo(o.x - 4, o.y - 40); ctx.moveTo(o.x, o.y - 46); ctx.lineTo(o.x + 4, o.y - 40); ctx.stroke();
+  ctx.strokeStyle = C.y; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x - 46, o.y); ctx.lineTo(o.x - 40, o.y - 4); ctx.moveTo(o.x - 46, o.y); ctx.lineTo(o.x - 40, o.y + 4); ctx.stroke();
+  ctx.font = '600 11px Segoe UI, sans-serif';
+  ctx.fillStyle = C.x; ctx.fillText('X', o.x - 4, o.y - 52);
+  ctx.fillStyle = C.y; ctx.fillText('Y', o.x - 60, o.y + 4);
+  ctx.fillStyle = C.label; ctx.fillText('origin', o.x - 34, o.y + 16);
+  ctx.beginPath(); ctx.arc(o.x, o.y, 3, 0, Math.PI*2); ctx.fillStyle = C.x; ctx.fill();
+  // media sheet: from the origin to the left (width) and up (length)
+  if (S && S.media && S.media.w) {
+    const top = Math.min(S.media.l || 1e4, wy(0) + 1), x0 = sx(-S.media.w), y0 = sy(top);
+    ctx.fillStyle = document.body.classList.contains('light') ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.05)';
+    ctx.fillRect(x0, y0, o.x - x0, o.y - y0);
+    ctx.strokeStyle = document.body.classList.contains('light') ? '#b8c2ce' : '#2f3a48'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, o.y); ctx.lineTo(o.x, o.y); ctx.lineTo(o.x, y0); ctx.stroke();
+    ctx.fillStyle = C.label; ctx.font = '11px Segoe UI, sans-serif';
+    ctx.fillText('media ' + fmtLen(S.media.w), x0 + 6, o.y + 14);
+  }
+  if (!P || !P.items) return;
+  for (const it of (P.skipped || [])) { pathOf(it); ctx.strokeStyle = C.job; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]); }
+  // job outline
+  const b = P.bounds;
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = C.job; ctx.lineWidth = 1;
+  ctx.strokeRect(sx(b.Min.X), sy(b.Max.Y), (b.Max.X - b.Min.X)*s, (b.Max.Y - b.Min.Y)*s);
+  ctx.setLineDash([]);
+  if (showTravel) {
+    ctx.strokeStyle = C.travel; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+    let px = -S.job.options.offY, py = S.job.options.offX;
+    ctx.beginPath();
+    for (const it of P.items) { ctx.moveTo(sx(px), sy(py)); ctx.lineTo(sx(it.p[0]), sy(it.p[1])); const n = it.p.length; if (it.c) { px = it.p[0]; py = it.p[1]; } else { px = it.p[n-2]; py = it.p[n-1]; } }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  const lw = Math.max(1, Math.min(2, s / 40));
+  for (const it of P.items) {
+    const isSel = it.k === 'cut' && sel.has(it.src);
+    pathOf(it, isSel && moveOff ? null : null);
+    ctx.lineWidth = it.k === 'cut' ? lw : 1.2;
+    ctx.setLineDash(it.d ? [6, 3] : []);
+    ctx.strokeStyle = it.d ? C.dup : it.s ? C.small : it.k === 'cut' ? layerColor(it.l, it.col) : it.k === 'inside' ? C.inside : it.k === 'border' && LC['Border'] ? LC['Border'] : C.weed;
+    if (it.d) ctx.lineWidth = lw + 1.5;
+    if (isSel && moveOff) ctx.globalAlpha = 0.3;
+    ctx.stroke();
+    ctx.globalAlpha = 1; ctx.setLineDash([]);
+    if (it.s && !it.d) { // tight box around small pieces
+      const q = itemBox(it), pad = 3;
+      ctx.strokeStyle = C.small; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+      ctx.strokeRect(sx(q.x0) - pad, sy(q.y1) - pad, (q.x1 - q.x0)*s + 2*pad, (q.y1 - q.y0)*s + 2*pad);
+      ctx.setLineDash([]);
+    }
+  }
+  // selection
+  if (sel.size) {
+    const off = moveOff || {dx: 0, dy: 0};
+    ctx.lineWidth = lw + 1; ctx.strokeStyle = C.sel;
+    for (const it of shapes()) if (sel.has(it.src)) { pathOf(it, off); ctx.stroke(); }
+    const q = selBox();
+    if (q) {
+      ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = C.sel;
+      ctx.strokeRect(sx(q.x0 + off.dx) - 4, sy(q.y1 + off.dy) - 4, (q.x1 - q.x0)*s + 8, (q.y1 - q.y0)*s + 8);
+      ctx.setLineDash([]);
+    }
+  }
+  // registration marks: corner Ls pointing outward (Cutting Master type 2), else a box + cross
+  const mk = P.marks || [];
+  let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity;
+  for (const m of mk) { mx0 = Math.min(mx0, m.box.Min.X); my0 = Math.min(my0, m.box.Min.Y); mx1 = Math.max(mx1, m.box.Max.X); my1 = Math.max(my1, m.box.Max.Y); }
+  for (const m of mk) {
+    const bx = m.box;
+    ctx.strokeStyle = C.mark;
+    if (P.reg) {
+      const cx = (bx.Min.X + bx.Max.X) / 2 < (mx0 + mx1) / 2 ? bx.Min.X : bx.Max.X;
+      const midY = (bx.Min.Y + bx.Max.Y) / 2;
+      if (P.reg.rows > 2 && midY - my0 > 0.6 && my1 - midY > 0.6) {
+        // middle mark: ├ / ┤ (bar on the outside, arm pointing in)
+        const right = (bx.Min.X + bx.Max.X) / 2 > (mx0 + mx1) / 2, bxo = right ? bx.Max.X : bx.Min.X, bxi = right ? bx.Min.X : bx.Max.X;
+        ctx.lineWidth = Math.max(2, P.reg.line * s);
+        ctx.beginPath(); ctx.moveTo(sx(bxo), sy(bx.Min.Y)); ctx.lineTo(sx(bxo), sy(bx.Max.Y)); ctx.moveTo(sx(bxo), sy(midY)); ctx.lineTo(sx(bxi), sy(midY)); ctx.stroke();
+        continue;
+      }
+      const cy = midY < (my0 + my1) / 2 ? bx.Min.Y : bx.Max.Y;
+      const ox = cx === bx.Min.X ? bx.Max.X : bx.Min.X, oy = cy === bx.Min.Y ? bx.Max.Y : bx.Min.Y;
+      ctx.lineWidth = Math.max(2, P.reg.line * s);
+      ctx.beginPath(); ctx.moveTo(sx(ox), sy(cy)); ctx.lineTo(sx(cx), sy(cy)); ctx.lineTo(sx(cx), sy(oy)); ctx.stroke();
+      continue;
+    }
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(sx(bx.Min.X), sy(bx.Max.Y), Math.max(4, (bx.Max.X - bx.Min.X)*s), Math.max(4, (bx.Max.Y - bx.Min.Y)*s));
+    ctx.beginPath(); ctx.moveTo(sx(m.x) - 6, sy(m.y)); ctx.lineTo(sx(m.x) + 6, sy(m.y)); ctx.moveTo(sx(m.x), sy(m.y) - 6); ctx.lineTo(sx(m.x), sy(m.y) + 6); ctx.stroke();
+  }
+  if (showOrder) {
+    ctx.font = '600 10px Segoe UI, sans-serif';
+    P.items.forEach((it, i) => {
+      const x = sx(it.p[0]), y = sy(it.p[1]), t = String(i + 1), w = ctx.measureText(t).width + 6;
+      ctx.fillStyle = it.k === 'cut' ? '#2f80ed' : '#b91c1c'; ctx.fillRect(x - w/2, y - 7, w, 14);
+      ctx.fillStyle = '#ffffff'; ctx.fillText(t, x - w/2 + 3, y + 4);
+    });
+  }
+  if (boxSel) {
+    const x0 = Math.min(boxSel.x0, boxSel.x1), y0 = Math.min(boxSel.y0, boxSel.y1);
+    ctx.fillStyle = 'rgba(47,128,237,.08)'; ctx.strokeStyle = C.sel; ctx.lineWidth = 1;
+    ctx.setLineDash(boxSel.x1 < boxSel.x0 ? [4, 3] : []);
+    ctx.fillRect(x0, y0, Math.abs(boxSel.x1 - boxSel.x0), Math.abs(boxSel.y1 - boxSel.y0));
+    ctx.strokeRect(x0 + .5, y0 + .5, Math.abs(boxSel.x1 - boxSel.x0), Math.abs(boxSel.y1 - boxSel.y0));
+    ctx.setLineDash([]);
+  }
+}
+
+// ---------- picking ----------
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx*dx + dy*dy;
+  let t = l2 ? ((px - ax)*dx + (py - ay)*dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t*dx, py - ay - t*dy);
+}
+function inside(it, x, y) {
+  const p = it.p; let c = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+    if ((p[i+1] > y) !== (p[j+1] > y) && x < p[i] + (y - p[i+1]) * (p[j] - p[i]) / (p[j+1] - p[i+1])) c = !c;
+  return c;
+}
+function area(it) { const q = itemBox(it); return (q.x1 - q.x0) * (q.y1 - q.y0); }
+// the shape under the cursor: a line within 6 px, else the smallest closed shape around the point
+function pick(px, py) {
+  if (!P) return null;
+  const x = wx(px), y = wy(py), tol = 6 / view.s;
+  let best = null, bestD = tol;
+  for (const it of shapes()) {
+    const q = itemBox(it); if (x < q.x0 - tol || x > q.x1 + tol || y < q.y0 - tol || y > q.y1 + tol) continue;
+    const p = it.p, n = p.length;
+    for (let i = 0; i + 3 < n + (it.c ? 2 : 0); i += 2) {
+      const j = (i + 2) % n; const d = segDist(x, y, p[i], p[i+1], p[j], p[j+1]);
+      if (d < bestD) { bestD = d; best = it; }
+    }
+  }
+  if (best) return best;
+  let small = null;
+  for (const it of shapes()) if (it.c && inside(it, x, y) && (!small || area(it) < area(small))) small = it;
+  return small;
+}
+function groupOf(it) { return [...new Set(shapes().filter(o => o.g === it.g).map(o => o.src))]; }
+
+// ---------- mouse ----------
+let drag = null;
+cv.addEventListener('mousedown', e => {
+  cv.focus();
+  if (!view) return;
+  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (e.button === 1 || e.button === 2 || spaceDown || !P || !S.job) {
+    drag = {kind: 'pan', x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy}; return;
+  }
+  const hit = pick(px, py);
+  if (hit) {
+    const g = groupOf(hit);
+    if (e.shiftKey) { const allIn = g.every(id => sel.has(id)); g.forEach(id => allIn ? sel.delete(id) : sel.add(id)); render(); return; }
+    if (!sel.has(hit.src)) { sel = new Set(g); }
+    drag = {kind: 'move', x: px, y: py, moved: false};
+    render();
+  } else {
+    if (!e.shiftKey) sel.clear();
+    boxSel = {x0: px, y0: py, x1: px, y1: py, add: e.shiftKey};
+    drag = {kind: 'box'};
+    render();
+  }
+});
+window.addEventListener('mousemove', e => {
+  if (!drag || !view) return;
+  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (drag.kind === 'pan') { view.ox = drag.ox + e.clientX - drag.x; view.oy = drag.oy + e.clientY - drag.y; draw(); }
+  else if (drag.kind === 'move') {
+    if (Math.hypot(px - drag.x, py - drag.y) > 3) drag.moved = true;
+    if (drag.moved) { moveOff = {dx: (px - drag.x) / view.s, dy: -(py - drag.y) / view.s}; draw(); updateEditBar(); }
+  } else if (drag.kind === 'box') { boxSel.x1 = px; boxSel.y1 = py; draw(); }
+});
+window.addEventListener('mouseup', () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.kind === 'move' && d.moved && moveOff) {
+    const off = moveOff;
+    edit('move', {dx: off.dx, dy: off.dy}).finally(() => { moveOff = null; });
+  } else if (d.kind === 'box' && boxSel) {
+    const b = boxSel; boxSel = null;
+    if (Math.abs(b.x1 - b.x0) > 3 || Math.abs(b.y1 - b.y0) > 3) {
+      const x0 = wx(Math.min(b.x0, b.x1)), x1 = wx(Math.max(b.x0, b.x1)), y0 = wy(Math.max(b.y0, b.y1)), y1 = wy(Math.min(b.y0, b.y1));
+      const touching = b.x1 < b.x0; // right-to-left: anything it touches
+      for (const it of shapes()) {
+        const q = itemBox(it);
+        const ok = touching ? !(q.x1 < x0 || q.x0 > x1 || q.y1 < y0 || q.y0 > y1) : (q.x0 >= x0 && q.x1 <= x1 && q.y0 >= y0 && q.y1 <= y1);
+        if (ok) groupOf(it).forEach(id => sel.add(id));
+      }
+    }
+    render();
+  }
+});
+cv.addEventListener('mousemove', e => {
+  if (!view) return;
+  const r = cv.getBoundingClientRect();
+  const x = wx(e.clientX - r.left), y = wy(e.clientY - r.top);
+  mouseAt = {px: e.clientX - r.left, py: e.clientY - r.top}; drawRulers();
+  $('fCursor').textContent = 'X ' + fmtLen(y) + '   Y ' + fmtLen(-x);
+  if (!drag && P) cv.style.cursor = spaceDown ? 'grab' : (pick(e.clientX - r.left, e.clientY - r.top) ? 'move' : 'default');
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); if (!view) return;
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.exp(-e.deltaY * 0.0015);
+  const x = wx(mx), y = wy(my);
+  view.s = Math.min(4000, Math.max(0.5, view.s * k));
+  view.ox = mx - x * view.s; view.oy = my + y * view.s;
+  draw();
+}, {passive: false});
+
+// ---------- editing ----------
+async function edit(op, extra) {
+  const body = Object.assign({op, ids: [...sel]}, extra || {});
+  if ((op === 'move' || op === 'transform') && linkMarks) body.marks = true;
+  try {
+    const j = await api('/api/edit', body);
+    if ((op === 'duplicate' || op === 'box' || op === 'boxlines') && j.ids) sel = new Set(j.ids);
+    if (j.ids === undefined) {}
+    if (op === 'delete' || op === 'deletedups' || op === 'undo' || op === 'redo') sel.clear();
+  } catch (e) {}
+  await refresh();
+}
+function aboutPoint(m, cx, cy) { // m applied around (cx,cy): T(c)·M·T(-c), in our [a b c d e f] form
+  return [m[0], m[1], m[2], m[3], cx - (m[0]*cx + m[2]*cy), cy - (m[1]*cx + m[3]*cy)];
+}
+function rotateSel(deg) {
+  const q = selBox(); if (!q) return;
+  const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+  edit('transform', {m: aboutPoint([c, s, -s, c, 0, 0], (q.x0+q.x1)/2, (q.y0+q.y1)/2)});
+}
+function flipSel(h) {
+  const q = selBox(); if (!q) return;
+  edit('transform', {m: aboutPoint(h ? [-1, 0, 0, 1, 0, 0] : [1, 0, 0, -1, 0, 0], (q.x0+q.x1)/2, (q.y0+q.y1)/2)});
+}
+function resizeSel(w, h) {
+  const q = selBox(); if (!q) return;
+  const W = q.x1 - q.x0, H = q.y1 - q.y0;
+  let kx = W > 1e-6 ? w / W : 1, ky = H > 1e-6 ? h / H : 1;
+  // keep the lower-right corner (nearest the origin) where it is
+  edit('transform', {m: aboutPoint([kx, 0, 0, ky, 0, 0], q.x1, q.y0)});
+}
+let lockAspect = true;
+let linkMarks = true;
+$('eMarks').onclick = () => {
+  linkMarks = !linkMarks;
+  $('eMarks').classList.toggle('on', linkMarks);
+  $('eMarks').textContent = linkMarks ? '🔒 marks' : '🔓 marks';
+  toast(linkMarks ? 'Reg marks move with the job' : 'Reg marks unlocked: cut lines move on their own');
+};
+$('eLock').onclick = () => { lockAspect = !lockAspect; $('eLock').classList.toggle('on', lockAspect); };
+$('eAll').onclick = () => { if (!P) return; sel = new Set([...P.items, ...(P.skipped || [])].filter(i => (i.k === 'cut' || i.k === 'skip') && i.src >= 0).map(i => i.src)); render(); };
+$('eDup').onclick = () => sel.size && edit('duplicate');
+$('eBox').onclick = () => sel.size && edit('box');
+$('eBoxL').onclick = () => sel.size && edit('boxlines');
+$('eDel').onclick = () => sel.size && edit('delete');
+$('eUndo').onclick = () => edit('undo');
+$('eRedo').onclick = () => edit('redo');
+$('eR90').onclick = () => rotateSel(90);
+$('eRotGo').onclick = () => { const d = parseFloat($('eRot').value); if (d) rotateSel(d); };
+$('eFH').onclick = () => flipSel(true);
+$('eFV').onclick = () => flipSel(false);
+// X = right edge measured from the origin along the feed? Keep it simple and literal:
+// X/Y show the selection's lower-right corner in cutter terms (X up the feed, Y across to the left).
+$('eX').onchange = () => { const q = selBox(); const v = parseFloat($('eX').value); if (q && !isNaN(v)) edit('move', {dx: 0, dy: fromDisp(v) - q.y0}); };
+$('eY').onchange = () => { const q = selBox(); const v = parseFloat($('eY').value); if (q && !isNaN(v)) edit('move', {dx: -fromDisp(v) - q.x1, dy: 0}); };
+$('eW').onchange = () => { const q = selBox(); const v = fromDisp(parseFloat($('eW').value)); if (!q || !(v > 0)) return; const W = q.x1 - q.x0, H = q.y1 - q.y0; resizeSel(v, lockAspect && W > 0 ? H * v / W : H); };
+$('eH').onchange = () => { const q = selBox(); const v = fromDisp(parseFloat($('eH').value)); if (!q || !(v > 0)) return; const W = q.x1 - q.x0, H = q.y1 - q.y0; resizeSel(lockAspect && H > 0 ? W * v / H : W, v); };
+$('dupDel').onclick = () => edit('deletedups');
+$('dupKeep').onclick = () => edit('keepdups');
+$('dupSel').onclick = () => { if (!P) return; sel = new Set(P.items.filter(i => i.d).map(i => i.src)); render(); };
+
+function updateEditBar() {
+  const has = !!(S && S.job), q = selBox(), n = sel.size;
+  ['eX','eY','eW','eH','eRotGo','eR90','eFH','eFV','eDup','eDel','eBox','eBoxL'].forEach(id => $(id).disabled = !has || !n);
+  syncOnly();
+  $('eAll').disabled = !has;
+  $('eUndo').disabled = !has || !S.job.canUndo; $('eRedo').disabled = !has || !S.job.canRedo;
+  const off = moveOff || {dx: 0, dy: 0};
+  if (q) {
+    const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = toDisp(v); };
+    set('eX', q.y0 + off.dy); set('eY', -(q.x1 + off.dx)); set('eW', q.x1 - q.x0); set('eH', q.y1 - q.y0);
+  } else ['eX','eY','eW','eH'].forEach(id => { if (document.activeElement !== $(id)) $(id).value = ''; });
+  const groups = P ? new Set(shapes().filter(i => sel.has(i.src)).map(i => i.g)).size : 0;
+  $('eInfo').textContent = !has ? '' : n ? groups + ' object' + (groups > 1 ? 's' : '') + ' selected · drag or arrow keys to move' : 'click a shape to select · drag a box for several';
+}
+
+// ---------- keyboard ----------
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+  if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
+  if (k === 'f' || k === 'F') { fit(e.shiftKey); return; }
+  if (ctrl && k.toLowerCase() === 'o') { e.preventDefault(); $('fileInput').click(); return; }
+  if (!S || !S.job) return;
+  if (ctrl && k.toLowerCase() === 'z') { e.preventDefault(); edit(e.shiftKey ? 'redo' : 'undo'); return; }
+  if (ctrl && k.toLowerCase() === 'y') { e.preventDefault(); edit('redo'); return; }
+  if (ctrl && k.toLowerCase() === 'a') { e.preventDefault(); $('eAll').click(); return; }
+  if (ctrl && k.toLowerCase() === 'd') { e.preventDefault(); if (sel.size) edit('duplicate'); return; }
+  if (k === 'Escape') { sel.clear(); render(); return; }
+  if ((k === 'b' || k === 'B') && !ctrl && sel.size) { edit(e.shiftKey ? 'boxlines' : 'box'); return; }
+  if ((k === 'Delete' || k === 'Backspace') && sel.size) { e.preventDefault(); edit('delete'); return; }
+  if (k.startsWith('Arrow') && sel.size) {
+    e.preventDefault();
+    const st = (U === 'mm' ? 1/MM : 0.1) * (e.shiftKey ? 10 : 1);
+    const dx = k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0, dy = k === 'ArrowUp' ? st : k === 'ArrowDown' ? -st : 0;
+    edit('move', {dx, dy});
+  }
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+window.addEventListener('resize', () => draw());
+new ResizeObserver(() => draw()).observe(cv);
+
+refresh().then(connectEvents);
+</script>
+</body>
+</html>
