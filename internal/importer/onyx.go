@@ -150,7 +150,7 @@ func ReadOnyx(name string, data []byte) (*doc.Doc, error) {
 				p1 := geom.Pt{s.f("x1") * sx, s.f("y1") * scale}
 				p2 := geom.Pt{s.f("x2") * sx, s.f("y2") * scale}
 				p3 := geom.Pt{s.f("x3") * sx, s.f("y3") * scale}
-				pts = geom.Cubic(p0, p1, p2, p3, flatTol, pts)
+				pts = geom.Cubic(p0, p1, p2, p3, geom.CubicTol(p0, p1, p2, p3, flatTol), pts)
 				cur = p3
 			case "move", "moveto":
 				flush()

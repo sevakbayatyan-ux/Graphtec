@@ -10,7 +10,7 @@ import (
 )
 
 // Flattening tolerance for curves, in inches.
-const flatTol = 0.0025 // 0.06 mm: curves stay smooth, about as many points as Onyx sends
+const flatTol = 0.0025 // at most 0.06 mm for big curves; small curves get finer (geom.CubicTol)
 
 // ReadPDF reads an Illustrator (.ai, PDF compatible) or PDF file.
 // Every painted path (filled or stroked) becomes a cut path, the way
@@ -305,7 +305,7 @@ func (in *interp) run(content []byte, res pDict, ctm geom.Transform, depth int) 
 			if cur == nil {
 				moveTo(curPt)
 			}
-			cur.pts = geom.Cubic(curPt, p1, p2, p3, flatTol, cur.pts)
+			cur.pts = geom.Cubic(curPt, p1, p2, p3, geom.CubicTol(curPt, p1, p2, p3, flatTol), cur.pts)
 			curPt = p3
 		case "h":
 			if cur != nil {

@@ -180,6 +180,28 @@ func Cubic(p0, p1, p2, p3 Pt, tol float64, out []Pt) []Pt {
 	return out
 }
 
+// CubicTol: the flattening tolerance for one curve, from how tight it
+// bends — tight curves (small letters) get fine steps so they stay round,
+// gentle ones keep few points (each point costs the cutter time). Aims at
+// about 10° per straight piece; between 0.0003 in and max.
+func CubicTol(p0, p1, p2, p3 Pt, max float64) float64 {
+	l := p0.Dist(p1) + p1.Dist(p2) + p2.Dist(p3) // about the curve length
+	d1, d2 := p1.Sub(p0), p3.Sub(p2)
+	if math.Hypot(d1.X, d1.Y) < 1e-9 {
+		d1 = p2.Sub(p0)
+	}
+	if math.Hypot(d2.X, d2.Y) < 1e-9 {
+		d2 = p3.Sub(p1)
+	}
+	turn := math.Abs(math.Atan2(d1.X*d2.Y-d1.Y*d2.X, d1.X*d2.X+d1.Y*d2.Y))
+	if turn < 1e-3 || l < 1e-9 {
+		return max
+	}
+	r := l / turn // radius of the bend
+	t := r * (1 - math.Cos(10*math.Pi/180/2))
+	return math.Max(0.0003, math.Min(max, t))
+}
+
 func mid(a, b Pt) Pt { return Pt{(a.X + b.X) / 2, (a.Y + b.Y) / 2} }
 
 func segDist(p, a, b Pt) float64 {
