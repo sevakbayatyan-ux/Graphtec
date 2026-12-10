@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.5.0"
+const Version = "1.5.1"
 
 //go:embed web
 var webFS embed.FS
@@ -1105,7 +1105,7 @@ func (a *App) hPlan(w http.ResponseWriter, r *http.Request) {
 	for _, m := range p.Marks {
 		marks = append(marks, map[string]any{"x": m.At.X, "y": m.At.Y, "box": m.Box, "kind": m.Kind})
 	}
-	writeJSON(w, map[string]any{"rev": rev, "items": items, "skipped": skipped, "marks": marks, "reg": p.RegJob, "bounds": p.Bounds})
+	writeJSON(w, map[string]any{"rev": rev, "items": items, "skipped": skipped, "marks": marks, "reg": p.RegJob, "regStep": p.RegStep, "bounds": p.Bounds})
 }
 
 func (a *App) hEvents(w http.ResponseWriter, r *http.Request) {

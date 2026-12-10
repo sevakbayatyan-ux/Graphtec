@@ -1105,21 +1105,43 @@ function drawScene() {
   // registration marks: corner Ls pointing outward (Cutting Master type 2), else a box + cross
   const mk = P.marks || [];
   let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity;
-  for (const m of mk) { mx0 = Math.min(mx0, m.box.Min.X); my0 = Math.min(my0, m.box.Min.Y); mx1 = Math.max(mx1, m.box.Max.X); my1 = Math.max(my1, m.box.Max.Y); }
+  for (const m of mk) { const pt = m.kind === 'onyx'; mx0 = Math.min(mx0, pt ? m.x : m.box.Min.X); my0 = Math.min(my0, pt ? m.y : m.box.Min.Y); mx1 = Math.max(mx1, pt ? m.x : m.box.Max.X); my1 = Math.max(my1, pt ? m.y : m.box.Max.Y); }
   for (const m of mk) {
     const bx = m.box;
     ctx.strokeStyle = C.mark;
+    // where the mark sits in its own copy: bottom row, top row or a middle row
+    const role = yy => {
+      const st = P.regStep || 0, k = st > 0 ? Math.max(0, Math.floor((yy + 0.6) / st)) : 0, ly = yy - k * st;
+      return ly < 0.6 ? 'bottom' : (P.reg && ly > P.reg.distX - 0.6) ? 'top' : 'middle';
+    };
+    if (P.reg && m.kind === 'onyx') {
+      // Onyx gives the point where the lines meet: draw the printed mark
+      // there at its real size (MarkLength), legs pointing in
+      const L = P.reg.size || 0.5, inX = m.x < (mx0 + mx1) / 2 ? 1 : -1, rl = role(m.y);
+      ctx.lineWidth = Math.max(2, P.reg.line * s);
+      ctx.beginPath();
+      if (rl !== 'middle') {
+        const inY = rl === 'bottom' ? 1 : -1; // corner: ┘ └ ┐ ┌, legs along both edges, inwards
+        ctx.moveTo(sx(m.x + inX * L), sy(m.y)); ctx.lineTo(sx(m.x), sy(m.y)); ctx.lineTo(sx(m.x), sy(m.y + inY * L));
+      } else {
+        // middle mark: ├ / ┤ — bar along the feed, arm pointing in
+        ctx.moveTo(sx(m.x), sy(m.y - L / 2)); ctx.lineTo(sx(m.x), sy(m.y + L / 2));
+        ctx.moveTo(sx(m.x), sy(m.y)); ctx.lineTo(sx(m.x + inX * L), sy(m.y));
+      }
+      ctx.stroke();
+      continue;
+    }
     if (P.reg) {
       const cx = (bx.Min.X + bx.Max.X) / 2 < (mx0 + mx1) / 2 ? bx.Min.X : bx.Max.X;
       const midY = (bx.Min.Y + bx.Max.Y) / 2;
-      if (P.reg.rows > 2 && midY - my0 > 0.6 && my1 - midY > 0.6) {
+      if (P.reg.rows > 2 && role(midY) === 'middle') {
         // middle mark: ├ / ┤ (bar on the outside, arm pointing in)
         const right = (bx.Min.X + bx.Max.X) / 2 > (mx0 + mx1) / 2, bxo = right ? bx.Max.X : bx.Min.X, bxi = right ? bx.Min.X : bx.Max.X;
         ctx.lineWidth = Math.max(2, P.reg.line * s);
         ctx.beginPath(); ctx.moveTo(sx(bxo), sy(bx.Min.Y)); ctx.lineTo(sx(bxo), sy(bx.Max.Y)); ctx.moveTo(sx(bxo), sy(midY)); ctx.lineTo(sx(bxi), sy(midY)); ctx.stroke();
         continue;
       }
-      const cy = midY < (my0 + my1) / 2 ? bx.Min.Y : bx.Max.Y;
+      const cy = role(midY) === 'bottom' ? bx.Min.Y : bx.Max.Y;
       const ox = cx === bx.Min.X ? bx.Max.X : bx.Min.X, oy = cy === bx.Min.Y ? bx.Max.Y : bx.Min.Y;
       ctx.lineWidth = Math.max(2, P.reg.line * s);
       ctx.beginPath(); ctx.moveTo(sx(ox), sy(cy)); ctx.lineTo(sx(cx), sy(cy)); ctx.lineTo(sx(cx), sy(oy)); ctx.stroke();
