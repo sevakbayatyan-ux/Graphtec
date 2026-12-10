@@ -32,6 +32,7 @@ type Sim struct {
 	conds     string    // the settings list, changed by TC1002,3/4/5
 	marksAt   time.Time // reading reg marks until then
 	marks     string    // ESC.C11: answer
+	originY   int       // origin moved across on the panel (0.005 mm steps)
 	busyUntil time.Time
 	job       []string // M/D commands of the job being received
 	lastData  time.Time
@@ -166,7 +167,8 @@ func (s *Sim) serve(c net.Conn) {
 		case strings.HasPrefix(line, "TB") || strings.HasPrefix(line, "\\") || line == "SO0":
 			// mark settings / area / end of mark job: nothing to draw
 		case line == "TC2008,1,3":
-			reply("    0,    0, 5476240, 264700\x03")
+			w := 264700 - s.originY
+			reply(fmt.Sprintf("    0,    0, 5476240, %d\x03", w))
 		case line == "TC2009,5":
 			if s.conds == "" {
 				s.conds = conditions
@@ -293,4 +295,12 @@ func (s *Sim) setCond(line string) {
 	e := a + strings.IndexAny(s.conds[a:], "\r\n")
 	s.conds = s.conds[:a] + strconv.Itoa(v) + s.conds[e:]
 	s.logf("condition %s: %s%d", f[1], key, v)
+}
+
+// MoveOrigin acts like moving the origin across on the panel: the media
+// width the cutter reports gets smaller by dy inches.
+func (s *Sim) MoveOrigin(dy float64) {
+	s.mu.Lock()
+	s.originY += int(dy * 5080)
+	s.mu.Unlock()
 }

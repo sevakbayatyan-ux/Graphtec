@@ -554,6 +554,25 @@ func (c *Client) Send(ctx context.Context, cmds []string, progress func(Progress
 // The cutter stores them in its own condition, as if set on the panel.
 var condField = map[string]int{"speed": 3, "force": 4, "accel": 5}
 
+// MediaArea asks the cutter for its media area (TC2008,1,3) — it changes
+// when the origin is moved or new media is loaded on the panel. Only asked
+// while the cutter is ready (a paused cutter holds TC commands).
+func (c *Client) MediaArea(ctx context.Context) (string, error) {
+	s, err := c.open(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer s.close()
+	st, err := s.ask("\x1b.C1:", 0)
+	if err != nil {
+		return "", err
+	}
+	if !Ready(st) {
+		return "", ErrNotReady
+	}
+	return s.ask("TC2008,1,3"+ETX, 0)
+}
+
 // SetCondition changes one value of a cutting condition on the cutter.
 // speed is in cm/s, as the cutter shows it.
 func (c *Client) SetCondition(ctx context.Context, cond int, field string, value int) error {

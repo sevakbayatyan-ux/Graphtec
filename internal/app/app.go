@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.4.8"
+const Version = "1.4.9"
 
 //go:embed web
 var webFS embed.FS
@@ -143,24 +143,25 @@ type HistoryEntry struct {
 }
 
 type App struct {
-	syncing     bool // reading info from the cutter
-	infoPending bool // the cutter was not ready at the last read: read again when it is
-	mu          sync.Mutex
-	dir         string
-	settings    Settings
-	jobs        []*Job
-	cur         int // job id
-	nextID      int
-	cutter      Cutter
-	run         Run
-	cancel      context.CancelFunc
-	logLines    []string
-	logFile     *os.File
-	history     []HistoryEntry
-	rev         int
-	subs        map[chan int]bool
-	pollStop    chan struct{}
-	Quit        func()
+	syncing      bool // reading info from the cutter
+	mediaChecked time.Time
+	infoPending  bool // the cutter was not ready at the last read: read again when it is
+	mu           sync.Mutex
+	dir          string
+	settings     Settings
+	jobs         []*Job
+	cur          int // job id
+	nextID       int
+	cutter       Cutter
+	run          Run
+	cancel       context.CancelFunc
+	logLines     []string
+	logFile      *os.File
+	history      []HistoryEntry
+	rev          int
+	subs         map[chan int]bool
+	pollStop     chan struct{}
+	Quit         func()
 }
 
 func New(dir string) *App {
@@ -405,7 +406,7 @@ func (a *App) syncInfo(quiet bool) {
 // (the one selected here, or the cutter's current one when Off), then reads
 // the conditions back so the screen shows what the cutter really has.
 func (a *App) setCondition(field string, v int) error {
-	lim := map[string][2]int{"speed": {1, 60}, "force": {1, 48}, "accel": {1, 3}}[field]
+	lim := map[string][2]int{"speed": {1, 60}, "force": {1, 48}, "accel": {1, 8}}[field]
 	if lim == [2]int{} {
 		return fmt.Errorf("%s cannot be set from here yet", field)
 	}
@@ -436,6 +437,39 @@ func (a *App) setCondition(field string, v int) error {
 	time.Sleep(300 * time.Millisecond)
 	a.syncInfo(true)
 	return nil
+}
+
+// checkMedia re-reads the media area and updates the board when the
+// origin or the media changed on the cutter.
+func (a *App) checkMedia() {
+	a.mu.Lock()
+	if a.syncing || a.run.Busy || !a.cutter.Connected {
+		a.mu.Unlock()
+		return
+	}
+	c := a.client()
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	area, err := c.MediaArea(ctx)
+	if err != nil {
+		return
+	}
+	w, l := gpgl.MediaSize(area)
+	if w <= 0 {
+		return
+	}
+	a.mu.Lock()
+	changed := math.Abs(w-a.cutter.MediaW) > 0.005 || math.Abs(l-a.cutter.MediaL) > 0.005
+	if changed {
+		a.cutter.MediaW, a.cutter.MediaL = w, l
+		a.rebuildAll()
+	}
+	a.mu.Unlock()
+	if changed {
+		a.logf("the cutter's media changed (origin moved or new media): now %.2f × %.2f in", w, l)
+		a.changed()
+	}
 }
 
 // regOverhead: reading the 4 marks (~26 s on the FC8600) and the feed-out.
@@ -552,6 +586,11 @@ func (a *App) poll(stop chan struct{}) {
 		}
 		if resync {
 			go a.syncInfo(true) // media or settings may have changed on the panel
+		} else if gpgl.Ready(st) && !a.run.Busy && time.Since(a.mediaChecked) > 4*time.Second {
+			// the origin can be moved on the panel without leaving "ready":
+			// read the media area again and resize the board when it changed
+			a.mediaChecked = time.Now()
+			go a.checkMedia()
 		}
 	}
 }

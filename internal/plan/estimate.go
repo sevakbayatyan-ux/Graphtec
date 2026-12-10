@@ -13,16 +13,15 @@ import (
 
 const gIn = 386.1 // 1 g in in/s²
 
-// AccelG: the cutter's acceleration levels 1–3 in g (FC8600: up to 2.1 g).
+// AccelG: the FC8600's acceleration levels 1–8 in g (level 8 ≈ its 2.1 g top).
 func AccelG(level int) float64 {
-	switch level {
-	case 1:
-		return 0.5
-	case 3:
-		return 2.1
-	default:
-		return 1.0
+	if level < 1 {
+		level = 1
 	}
+	if level > 8 {
+		level = 8
+	}
+	return 0.26 * float64(level)
 }
 
 // Estimate returns the seconds the cutter needs for the plan's moves:

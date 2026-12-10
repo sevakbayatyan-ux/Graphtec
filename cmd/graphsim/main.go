@@ -28,6 +28,10 @@ func main() {
 	paused := false
 	in := bufio.NewScanner(os.Stdin)
 	for in.Scan() {
+		if strings.TrimSpace(in.Text()) == "o" {
+			s.MoveOrigin(5)
+			log.Printf("origin moved 5 in across")
+		}
 		if strings.TrimSpace(in.Text()) == "p" {
 			paused = !paused
 			s.SetPaused(paused)
