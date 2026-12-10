@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.5.1"
+const Version = "1.6.0"
 
 //go:embed web
 var webFS embed.FS

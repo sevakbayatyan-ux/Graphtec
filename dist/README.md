@@ -6,6 +6,31 @@ window (same layout as RUK Cutter) and talks to the cutter over the network
 (192.168.1.154, port 9100) with the same commands Cutting Master 3 sends.
 Illustrator does not need to be open, and no plugin is added to it.
 
+## Version 1.6.0 — what it does
+
+- **Opens** Onyx cut lists (.xml, both the older Postershop and the newer
+  Creekside lists, inches or hundredths of a mm) and Illustrator / PDF files
+  directly. Onyx lists open turned 90° when that still fits the media.
+- **Cutter**: connects over the network, reads the model, media size and the
+  8 cutting conditions; follows origin / media changes made on the panel;
+  Speed, Accel. (1–8) and Cut force change the cutter's own condition;
+  a paused cutter (status 64) is shown as paused.
+- **Registration marks**: 4-corner jobs (as Cutting Master 3) and long Onyx
+  jobs with middle marks (read section by section, as Onyx does); copies of a
+  mark job along the feed, each copy reading its own marks; marks lock to the
+  job when moving it (unlock to shift cut lines on their own).
+- **Weeding**: border (each copy or around all, as its own layer with its
+  margin), lines, boxes, inside, box per line of text; small-piece and
+  duplicate-line warnings.
+- **Layout**: size / fit to media / position / rotate / flip, matrix copies
+  with H-Gap and V-Gap (also in the ribbon), rulers on three sides, layer
+  colours, editable artwork with undo.
+- **Production**: big countdown timer with an estimate that learns from real
+  cuts; feeds 0.5" past the job when done; the whole job is sent in one
+  stream (as Onyx), with curves kept round and no extra points.
+
+Source code: https://github.com/sevakbayatyan-ux/Graphtec
+
 ## Files
 
 | File | What it is |
