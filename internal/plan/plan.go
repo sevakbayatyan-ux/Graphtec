@@ -193,11 +193,13 @@ type Plan struct {
 	Shapes    int            `json:"shapes"`
 	WeedCount int            `json:"weedCount"`
 	Small     int            `json:"small"`
-	Dups      []int          `json:"dups"`          // drawing path indexes of duplicate cut lines
-	Ref       geom.Rect      `json:"ref"`           // reference box used
-	Place     geom.Transform `json:"place"`         // drawing -> screen coordinates (copy 0)
-	RegJob    *Reg           `json:"reg,omitempty"` // cut by the registration marks
-	Scale     float64        `json:"scale"`         // scale used (x), after Fit to media
+	Dups      []int          `json:"dups"`              // drawing path indexes of duplicate cut lines
+	Ref       geom.Rect      `json:"ref"`               // reference box used
+	Place     geom.Transform `json:"place"`             // drawing -> screen coordinates (copy 0)
+	RegJob    *Reg           `json:"reg,omitempty"`     // cut by the registration marks
+	RegStep   float64        `json:"regStep,omitempty"` // mark job copies: from one copy's marks to the next, along the feed
+	RegCopies int            `json:"regCopies,omitempty"`
+	Scale     float64        `json:"scale"` // scale used (x), after Fit to media
 	ScaleY    float64        `json:"scaleY"`
 	Welded    bool           `json:"welded"`
 	Layers    []string       `json:"layers"` // layer of each item when cut layer by layer
@@ -211,8 +213,10 @@ func Build(d *doc.Doc, o Options) *Plan {
 	// print is loaded turned)
 	regOK := o.UseMarks && len(d.Marks) >= 3
 	if regOK {
+		// copies of a mark job: printed one after another along the feed,
+		// each with its own marks; the cutter reads each copy's marks in turn
 		o.ScaleX, o.ScaleY, o.FitMedia = 1, 1, false
-		o.Rows, o.Cols, o.OffX, o.OffY, o.Position = 1, 1, 0, 0, "job"
+		o.Cols, o.OffX, o.OffY, o.Position = 1, 0, 0, "job"
 	}
 	markLayer := map[string]bool{}
 	for _, l := range d.Layers {
@@ -328,6 +332,7 @@ func Build(d *doc.Doc, o Options) *Plan {
 	// between the borders
 	R := orientRect(ref, tf)
 	rows, cols := max(1, o.Rows), max(1, o.Cols)
+	nMarks := len(marks)
 	cp := geom.EmptyRect()
 	for _, it := range cuts {
 		cp.AddRect(geom.Poly{Pts: it.Pts}.Bounds())
@@ -336,6 +341,15 @@ func Build(d *doc.Doc, o Options) *Plan {
 		cp = R
 	}
 	stepX, stepY := cp.W()+o.GapH, cp.H()+o.GapV
+	if regOK && len(marks) > 0 {
+		// a mark job's copy is the whole printed piece, marks included
+		mb := geom.EmptyRect()
+		for _, m := range marks {
+			mb.AddRect(m.Box)
+		}
+		mb.AddRect(cp)
+		stepY = mb.H() + o.GapV
+	}
 	perCopyBorder := o.Weed.Border && !o.Weed.BorderAll && rows*cols > 1
 	if perCopyBorder {
 		stepX += 2 * o.Weed.BorderMargin
@@ -356,7 +370,18 @@ func Build(d *doc.Doc, o Options) *Plan {
 					}
 					cuts = append(cuts, cp)
 				}
+				if regOK && (r > 0 || c > 0) {
+					for _, m := range marks[:nMarks] {
+						mm := m
+						mm.At = geom.Pt{X: m.At.X + dx, Y: m.At.Y + dy}
+						mm.Box = geom.Rect{Min: geom.Pt{X: m.Box.Min.X + dx, Y: m.Box.Min.Y + dy}, Max: geom.Pt{X: m.Box.Max.X + dx, Y: m.Box.Max.Y + dy}}
+						marks = append(marks, mm)
+					}
+				}
 			}
+		}
+		if regOK {
+			pl.RegStep, pl.RegCopies = stepY, rows
 		}
 	}
 	full := R
@@ -1192,4 +1217,32 @@ func segDist(p, a, b geom.Pt) float64 {
 	}
 	t := math.Max(0, math.Min(1, ((p.X-a.X)*dx+(p.Y-a.Y)*dy)/l2))
 	return p.Dist(geom.Pt{X: a.X + t*dx, Y: a.Y + t*dy})
+}
+
+// SplitRegCopies: a mark job with copies, one plan per copy (first copy at
+// the origin first), each in its own marks' frame — the cutter reads each
+// copy's marks and cuts it before going on to the next.
+func SplitRegCopies(p *Plan) []*Plan {
+	if p.RegJob == nil || p.RegCopies < 2 || p.RegStep <= 0 {
+		return []*Plan{p}
+	}
+	out := make([]*Plan, p.RegCopies)
+	for k := range out {
+		cp := *p
+		cp.Items = nil
+		out[k] = &cp
+	}
+	for _, it := range p.Items {
+		b := geom.Poly{Pts: it.Pts}.Bounds()
+		k := int(math.Floor((b.Min.Y + b.Max.Y) / 2 / p.RegStep))
+		k = max(0, min(p.RegCopies-1, k))
+		dy := float64(k) * p.RegStep
+		c := it
+		c.Pts = make([]geom.Pt, len(it.Pts))
+		for i, q := range it.Pts {
+			c.Pts[i] = geom.Pt{X: q.X, Y: q.Y - dy}
+		}
+		out[k].Items = append(out[k].Items, c)
+	}
+	return out
 }

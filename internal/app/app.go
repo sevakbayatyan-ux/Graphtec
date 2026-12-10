@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.4.9"
+const Version = "1.5.0"
 
 //go:embed web
 var webFS embed.FS
@@ -472,6 +472,104 @@ func (a *App) checkMedia() {
 	}
 }
 
+// runReg cuts a registration-mark job, copy by copy: read the copy's marks
+// (4-mark jobs: ESC.C10: + TB…, wait for ESC.C11: = 2; long Onyx jobs: the
+// TB26 block goes in front of the data and the cutter reads section by
+// section), send its cuts, wait until the cutter is done, then feed to the
+// next copy's marks — or, after the last one, past the job.
+func (a *App) runReg(ctx context.Context, c *gpgl.Client, reg *plan.Reg, copies [][][]string, ends []float64, step, feedPast float64) {
+	msg := func(m string) {
+		a.mu.Lock()
+		a.run.Message = m
+		a.mu.Unlock()
+		a.changed()
+	}
+	fail := func(err error) {
+		res := "failed"
+		if errors.Is(err, context.Canceled) {
+			res = "stopped"
+		}
+		c.ResetMarks(context.Background())
+		a.finishRun(res, err.Error())
+	}
+	n := len(copies)
+	for k, sets := range copies {
+		tag := ""
+		if n > 1 {
+			tag = fmt.Sprintf("copy %d of %d: ", k+1, n)
+		}
+		if k > 0 {
+			// leave mark mode and move to just before the next copy's marks
+			msg(tag + "moving to the next copy's marks")
+			if err := c.FinishMarks(ctx, *reg, step-0.4); err != nil {
+				fail(err)
+				return
+			}
+			if err := a.waitReady(ctx, c); err != nil {
+				fail(err)
+				return
+			}
+		}
+		if reg.Rows > 2 {
+			msg(fmt.Sprintf("%ssending — the cutter reads the marks section by section (%d sections)", tag, reg.Rows-1))
+		} else {
+			msg(tag + "the cutter is reading the marks…")
+			err := c.ReadMarks(ctx, *reg, func(m string) { msg(tag + m) })
+			if err == nil {
+				a.logf("%smarks read", tag)
+				err = a.waitReady(ctx, c)
+			}
+			if err != nil {
+				fail(err)
+				return
+			}
+		}
+		for i, cmds := range sets {
+			if i > 0 {
+				msg(fmt.Sprintf("%slayer %d of %d cut — waiting for the cutter", tag, i, len(sets)))
+				if err := a.waitReady(ctx, c); err != nil {
+					fail(err)
+					return
+				}
+			}
+			err := c.Send(ctx, cmds, func(p gpgl.Progress) {
+				a.mu.Lock()
+				a.run.Sent, a.run.Total = p.Sent, p.Total
+				a.run.Message = fmt.Sprintf("%ssending %d%%", tag, p.Sent*100/max(1, p.Total))
+				a.cutter.Status, a.cutter.StatusText = p.Status, gpgl.StatusText(p.Status)
+				a.mu.Unlock()
+				a.changed()
+			})
+			if err != nil {
+				fail(err)
+				return
+			}
+		}
+		msg(tag + "all data sent — the cutter is working")
+		if err := a.waitReady(ctx, c); err != nil {
+			fail(err)
+			return
+		}
+		if n > 1 {
+			a.logf("%scut", tag)
+		}
+	}
+	// after the last copy: leave mark mode and feed past the job
+	if err := c.FinishMarks(ctx, *reg, ends[n-1]+feedPast); err != nil {
+		fail(err)
+		return
+	}
+	a.finishRun("done", "")
+}
+
+// qty: how many copies the job cuts (mark jobs: rows only).
+func qty(j *Job) int {
+	if j.Plan != nil && j.Plan.RegJob != nil {
+		return max(1, j.Opt.Rows)
+	}
+	return max(1, j.Opt.Rows) * max(1, j.Opt.Cols)
+}
+
 // regOverhead: reading the 4 marks (~26 s on the FC8600) and the feed-out.
 const regOverhead = 30.0
 
@@ -502,6 +600,9 @@ func (a *App) estimate(j *Job) (total, raw, over float64) {
 		over = regOverhead
 		if r.Rows > 2 {
 			over += float64(r.Rows-2) * 15 // each next section: 2 more marks
+		}
+		if j.Plan.RegCopies > 1 {
+			over *= float64(j.Plan.RegCopies) // each copy reads its own marks
 		}
 	}
 	f := a.settings.TimeFactor
@@ -615,7 +716,7 @@ func (a *App) startRun(kind string) error {
 	cond := a.settings.Condition // 0 = Off: no condition command, the cutter's own settings
 	ad := a.settings.Advanced
 	reg := j.Plan.RegJob
-	plnRef, feedPast := j.Plan, a.settings.Advanced.FeedPast
+	feedPast := a.settings.Advanced.FeedPast
 	if a.settings.Advanced.AfterJob != "feed" {
 		feedPast = 0
 	}
@@ -638,13 +739,21 @@ func (a *App) startRun(kind string) error {
 		}
 		sets = gpgl.CommandSets(j.Plan, cond, kind == "dry", byLayer, end, ad.FeedPast)
 	}
+	var regSets [][][]string // mark jobs: the command sets of each copy
+	var regEnds []float64
 	if reg != nil {
 		mw := 0.0
 		if a.cutter.MediaW > 0 {
 			mw = a.cutter.MediaW
 		}
-		sets = gpgl.RegJobSets(sets, *reg, mw)
+		byLayer := ad.AfterLayer == "await" && kind == "cut" && reg.Rows <= 2
+		for _, cp := range plan.SplitRegCopies(j.Plan) {
+			regSets = append(regSets, gpgl.RegJobSets(gpgl.CommandSets(cp, cond, kind == "dry", byLayer, "", 0), *reg, mw))
+			regEnds = append(regEnds, gpgl.JobEnd(cp))
+		}
+		sets = regSets[0]
 	}
+	regStep := j.Plan.RegStep
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	a.run = Run{Busy: true, Kind: kind, JobID: j.ID, Started: time.Now(), Message: "connecting…"}
@@ -678,34 +787,12 @@ func (a *App) startRun(kind string) error {
 			a.logf("registration marks: %d marks, %.3f × %.3f in apart — the cutter reads them first", reg.Count, reg.DistY, reg.DistX)
 		}
 	}
+	if reg != nil {
+		go a.runReg(ctx, c, reg, regSets, regEnds, regStep, feedPast)
+		return nil
+	}
 	go func() {
 		var err error
-		if reg != nil {
-			msg := func(m string) {
-				a.mu.Lock()
-				a.run.Message = m
-				a.mu.Unlock()
-				a.changed()
-			}
-			if reg.Rows > 2 {
-				// long job: the cutter reads each section's marks itself as it cuts
-				msg(fmt.Sprintf("sending — the cutter reads the marks section by section (%d sections)", reg.Rows-1))
-			} else {
-				msg("the cutter is reading the marks…")
-				if err = c.ReadMarks(ctx, *reg, msg); err == nil {
-					a.logf("marks read")
-					err = a.waitReady(ctx, c)
-				}
-			}
-			if err != nil {
-				res := "failed"
-				if errors.Is(err, context.Canceled) {
-					res = "stopped"
-				}
-				a.finishRun(res, err.Error())
-				return
-			}
-		}
 		if kind == "frame" {
 			err = c.SendRaw(ctx, sets[0])
 		} else {
@@ -742,30 +829,7 @@ func (a *App) startRun(kind string) error {
 			if errors.Is(err, context.Canceled) {
 				res = "stopped"
 			}
-			if reg != nil {
-				c.ResetMarks(context.Background())
-			}
 			a.finishRun(res, err.Error())
-			return
-		}
-		if reg != nil {
-			// CM3: when the cutter is done, leave mark mode and feed past the marks
-			a.mu.Lock()
-			a.run.Message = "all data sent — the cutter is working"
-			a.mu.Unlock()
-			a.changed()
-			if err = a.waitReady(ctx, c); err == nil {
-				err = c.FinishMarks(ctx, *reg, gpgl.JobEnd(plnRef)+feedPast)
-			}
-			if err != nil {
-				res := "failed"
-				if errors.Is(err, context.Canceled) {
-					res = "stopped"
-				}
-				a.finishRun(res, err.Error())
-				return
-			}
-			a.finishRun("done", "")
 			return
 		}
 		a.mu.Lock()
@@ -973,7 +1037,7 @@ func (a *App) hState(w http.ResponseWriter, r *http.Request) {
 	var js []map[string]any
 	for _, j := range a.jobs {
 		js = append(js, map[string]any{"id": j.ID, "name": j.Name, "status": j.Status, "cuts": j.Cuts,
-			"w": j.Plan.Bounds.W(), "h": j.Plan.Bounds.H(), "shapes": j.Plan.Shapes, "marks": len(j.Doc.Marks), "qty": max(1, j.Opt.Rows) * max(1, j.Opt.Cols)})
+			"w": j.Plan.Bounds.W(), "h": j.Plan.Bounds.H(), "shapes": j.Plan.Shapes, "marks": len(j.Doc.Marks), "qty": qty(j)})
 	}
 	st := map[string]any{"version": Version, "rev": a.rev, "jobs": js, "current": a.cur,
 		"cutter": a.cutter, "run": a.run, "settings": a.settings, "log": a.logLines}

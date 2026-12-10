@@ -717,7 +717,7 @@ $('jWp').onchange = () => { const k = curScale(), v = (+$('jWp').value || 100) /
 $('jHp').onchange = () => { const k = curScale(), v = (+$('jHp').value || 100) / 100; setScale($('jProp').checked ? v * k.x / k.y : k.x, v); };
 $('jFit').onchange = e => { const o = opts(); o.fitMedia = e.target.checked; if (!e.target.checked) { const k = curScale(); o.scaleX = k.x; o.scaleY = k.y; } sendOpts(o); setTimeout(() => fit(true), 400); };
 $('jSel').onchange = e => { const o = opts(); o.selectionOnly = e.target.checked; o.only = [...sel]; sendOpts(o); if (e.target.checked && !sel.size) toast('Select the shapes to cut first — nothing selected yet.'); };
-const intOpt = (id, key) => $(id).onchange = () => { const o = opts(); o[key] = Math.max(1, Math.round(+$(id).value || 1)); sendOpts(o); setTimeout(() => fit(true), 400); };
+const intOpt = (id, key) => $(id).onchange = () => { const o = opts(); o[key] = Math.max(1, Math.round(+$(id).value || 1)); sendOpts(o); }; // the view stays where it is
 intOpt('cRows', 'rows'); intOpt('cCols', 'cols'); intOpt('rRows', 'rows'); intOpt('rCols', 'cols');
 bindNum('cGapH', o => toDisp(o.gapH ?? 0.984), (o, v) => o.gapH = Math.max(0, fromDisp(v)));
 bindNum('cGapV', o => toDisp(o.gapV ?? 0.984), (o, v) => o.gapV = Math.max(0, fromDisp(v)));
@@ -730,7 +730,7 @@ $('cLimit').onclick = () => {
   if (!z) return;
   const o = opts(), gap = o.gapH ?? 0.984, room = mw - (o.offY || 0) - (o.weed.border ? 2 * o.weed.borderMargin : 0);
   o.cols = Math.max(1, Math.floor((room + gap) / (z.w + gap)));
-  sendOpts(o); toast(o.cols + ' column' + (o.cols > 1 ? 's' : '') + ' fit across ' + fmtLen(mw) + '.'); setTimeout(() => fit(true), 400);
+  sendOpts(o); toast(o.cols + ' column' + (o.cols > 1 ? 's' : '') + ' fit across ' + fmtLen(mw) + '.');
 };
 // Selection only: keep the cut list in step with the selection
 let onlyTimer = null;
@@ -928,6 +928,10 @@ function render() {
     $('jFit').checked = !!o.fitMedia; $('jSel').checked = !!o.selectionOnly;
     if (notFocused('cRows')) $('cRows').value = o.rows || 1; if (notFocused('cCols')) $('cCols').value = o.cols || 1;
     if (notFocused('rRows')) $('rRows').value = o.rows || 1; if (notFocused('rCols')) $('rCols').value = o.cols || 1;
+    // mark jobs: copies are printed one after another along the feed, so only Rows
+    const markJob = !!(job.stats && job.stats.reg);
+    ['cCols','rCols','rLimit','cLimit'].forEach(id => { $(id).disabled = markJob; $(id).title = markJob ? 'Jobs with registration marks: copies go one after another along the feed — use Rows. Each copy has its own marks, read in turn.' : ''; });
+    if (markJob) { $('cCols').value = 1; $('rCols').value = 1; }
     ['cGapH','cGapV','rGapH','rGapV'].forEach(id => { if (notFocused(id)) $(id).value = $(id)._get(o); });
     if (document.activeElement !== $('pRot')) $('pRot').value = String(o.rotate || 0);
     if (document.activeElement !== $('pMir')) $('pMir').value = o.mirrorX ? 'h' : o.mirrorY ? 'v' : 'none';
