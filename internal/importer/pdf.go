@@ -568,7 +568,7 @@ func (in *interp) emit(subs []subpath, gs gstate, layer string, fill, stroke, cl
 		if closed && len(pts) > 2 && pts[0].Near(pts[len(pts)-1], 0.0005) {
 			pts = pts[:len(pts)-1]
 		}
-		pts = geom.Simplify(pts, 0.0004)
+		pts = geom.Simplify(pts, 0.00002)
 		if len(pts) < 2 || (closed && len(pts) < 3) {
 			continue
 		}

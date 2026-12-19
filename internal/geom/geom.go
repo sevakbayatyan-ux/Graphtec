@@ -198,8 +198,61 @@ func CubicTol(p0, p1, p2, p3 Pt, max float64) float64 {
 		return max
 	}
 	r := l / turn // radius of the bend
-	t := r * (1 - math.Cos(10*math.Pi/180/2))
-	return math.Max(0.0003, math.Min(max, t))
+	// fine on purpose (about 2° per piece): the job may still be scaled up;
+	// the points are thinned out later, at the size it is cut (Reduce)
+	t := r * (1 - math.Cos(2*math.Pi/180/2))
+	return math.Max(0.00002, math.Min(max/10, t))
+}
+
+// Reduce drops points that are not needed to stay within eps of the line
+// (Douglas–Peucker), keeping corners. Used at the final cutting size, so
+// curves stay round however much the job was scaled.
+func Reduce(pts []Pt, closed bool, eps float64) []Pt {
+	n := len(pts)
+	if n < 4 {
+		return pts
+	}
+	if closed {
+		// split the ring at the point farthest from the first one
+		far, fd := 0, -1.0
+		for i := 1; i < n; i++ {
+			if d := pts[i].Dist(pts[0]); d > fd {
+				far, fd = i, d
+			}
+		}
+		a := Reduce(append([]Pt{}, pts[:far+1]...), false, eps)
+		b := Reduce(append(append([]Pt{}, pts[far:]...), pts[0]), false, eps)
+		out := append(a, b[1:len(b)-1]...)
+		if len(out) < 3 {
+			return pts
+		}
+		return out
+	}
+	keep := make([]bool, n)
+	keep[0], keep[n-1] = true, true
+	type span struct{ a, b int }
+	stack := []span{{0, n - 1}}
+	for len(stack) > 0 {
+		sp := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		best, bd := -1, eps
+		for i := sp.a + 1; i < sp.b; i++ {
+			if d := segDist(pts[i], pts[sp.a], pts[sp.b]); d > bd {
+				best, bd = i, d
+			}
+		}
+		if best >= 0 {
+			keep[best] = true
+			stack = append(stack, span{sp.a, best}, span{best, sp.b})
+		}
+	}
+	out := make([]Pt, 0, n/2)
+	for i, k := range keep {
+		if k {
+			out = append(out, pts[i])
+		}
+	}
+	return out
 }
 
 func mid(a, b Pt) Pt { return Pt{(a.X + b.X) / 2, (a.Y + b.Y) / 2} }

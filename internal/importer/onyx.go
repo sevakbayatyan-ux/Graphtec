@@ -127,7 +127,7 @@ func ReadOnyx(name string, data []byte) (*doc.Doc, error) {
 				if closed {
 					pts = pts[:len(pts)-1]
 				}
-				pts = geom.Simplify(pts, 0.0004)
+				pts = geom.Simplify(pts, 0.00002)
 				if !closed || len(pts) >= 3 {
 					d.Paths = append(d.Paths, doc.Path{Poly: geom.Poly{Pts: pts, Closed: closed}, Layer: layer, Color: colorOf[layer]})
 				}

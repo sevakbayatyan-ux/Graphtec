@@ -6,7 +6,7 @@ window (same layout as RUK Cutter) and talks to the cutter over the network
 (192.168.1.154, port 9100) with the same commands Cutting Master 3 sends.
 Illustrator does not need to be open, and no plugin is added to it.
 
-## Version 1.6.0 — what it does
+## Version 1.6.1 — what it does
 
 - **Opens** Onyx cut lists (.xml, both the older Postershop and the newer
   Creekside lists, inches or hundredths of a mm) and Illustrator / PDF files

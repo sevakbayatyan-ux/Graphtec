@@ -159,6 +159,10 @@ func regFrame(boxes []geom.Rect, line, size0 float64) (r Reg, origin geom.Pt, ok
 	return r, origin, true
 }
 
+// CutTol: how far a cut may stray from the drawing's curve, in inches
+// (0.025 mm, one cutter step).
+const CutTol = 0.001
+
 // RegMarkSize: the mark leg length when the file does not say (CM3 default, 20 mm).
 const RegMarkSize = 0.787
 
@@ -299,6 +303,9 @@ func Build(d *doc.Doc, o Options) *Plan {
 		for i, q := range p.Pts {
 			pts[i] = tf.Apply(q)
 		}
+		// at the size it is cut: keep only the points needed to stay within
+		// CutTol of the true curve (round curves at any scale, few points)
+		pts = geom.Reduce(pts, p.Closed, CutTol)
 		it := Item{Pts: pts, Closed: p.Closed, Kind: "cut", Layer: p.Layer, Color: p.Color, Src: src, Group: src}
 		if o.SelectionOnly && !only[src] {
 			skipped = append(skipped, it)
