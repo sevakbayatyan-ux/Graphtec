@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.6.1"
+const Version = "1.6.2"
 
 //go:embed web
 var webFS embed.FS
@@ -1168,6 +1168,9 @@ func (a *App) hOpen(w http.ResponseWriter, r *http.Request) {
 		}
 		opened++
 		a.logf("opened %s (%s): %d paths, %d marks, %.2f × %.2f in", j.Name, j.Doc.Format, len(j.Doc.Paths), len(j.Doc.Marks), j.Plan.Bounds.W(), j.Plan.Bounds.H())
+		for _, w := range j.Doc.Warnings {
+			a.logf("%s: %s", j.Name, w)
+		}
 		a.mu.Lock()
 		conn := a.cutter.Connected
 		a.mu.Unlock()

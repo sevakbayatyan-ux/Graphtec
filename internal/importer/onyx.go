@@ -165,10 +165,23 @@ func ReadOnyx(name string, data []byte) (*doc.Doc, error) {
 		}
 		flush()
 	}
+	skipped := map[string]int{}
 	for _, m := range cl.Marks {
+		// Only corner ("onyx") and middle ("file") marks are registration
+		// marks. Others such as "StartMark" (the ▶ next to the barcode) are
+		// printed for Onyx's own use and must not be read by the cutter.
+		switch strings.ToLower(m.Type) {
+		case "", "onyx", "file":
+		default:
+			skipped[m.Type]++
+			continue
+		}
 		at := geom.Pt{m.X * sx, m.Y * scale}
 		r := 0.125
 		d.Marks = append(d.Marks, doc.Mark{At: at, Box: geom.Rect{Min: geom.Pt{at.X - r, at.Y - r}, Max: geom.Pt{at.X + r, at.Y + r}}, Kind: "onyx", Layer: "Reg marks"})
+	}
+	for t, n := range skipped {
+		d.Warnings = append(d.Warnings, fmt.Sprintf("%d extra mark ignored (%s) — not a registration mark", n, t))
 	}
 	w, _ := strconv.ParseFloat(cl.Width, 64)
 	h, _ := strconv.ParseFloat(cl.Height, 64)

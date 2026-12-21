@@ -115,3 +115,30 @@ func TestRegOnyxLong(t *testing.T) {
 		t.Fatal("first point does not match")
 	}
 }
+
+// Onyx lists can carry a "StartMark" (the ▶ by the barcode). It is not a
+// registration mark: only the 4 corner marks must be used.
+func TestRegOnyxStartMark(t *testing.T) {
+	b, err := os.ReadFile("../../testdata/onyx_startmark.xml")
+	if err != nil {
+		t.Skip(err)
+	}
+	d, err := importer.Open("onyx_startmark.xml", b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Marks) != 4 || len(d.Warnings) != 1 {
+		t.Fatalf("marks %d warnings %v", len(d.Marks), d.Warnings)
+	}
+	o := Defaults()
+	o.UseMarks = true
+	p := Build(d, o)
+	r := p.RegJob
+	if r == nil {
+		t.Fatal("no reg job")
+	}
+	t.Logf("rows %d dist %.4f × %.4f", r.Rows, r.DistX, r.DistY)
+	if r.Rows != 2 || math.Abs(r.DistX-44.0567) > 0.002 || math.Abs(r.DistY-9.7217) > 0.002 {
+		t.Fatal("mark distances wrong")
+	}
+}
