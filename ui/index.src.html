@@ -44,6 +44,16 @@ body.light .hud,body.light .hud2,body.light .legend,body.light .jsize{background
 #queueList .q{margin:0;grid-template-columns:8px 1fr auto;padding:6px 6px 6px 8px;align-items:start}
 #queueList .q .st{margin-top:4px}
 #queueList .q .x{padding:0 2px;line-height:1}
+#queueList .q .nm{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#queueList .q.wide{grid-column:1/-1}
+#queueList .q .ck{width:15px;height:15px;margin:1px 0 0 -3px;accent-color:var(--accent);cursor:pointer}
+#queueList .q .ck:disabled{opacity:.35;cursor:default}
+#queueList.ticks .q{grid-template-columns:14px 1fr auto}
+.cbar{display:flex;gap:6px;margin:0 0 8px}
+.cbar button{flex:1;padding:0 6px;height:24px;min-height:0;line-height:1;font-size:12px;font-weight:600;white-space:nowrap;border-radius:6px}
+.cbar button.primary,.cbar button.primary:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.defs .dv .muted{white-space:nowrap}
+#dInMin{width:58px!important}
 #queueList .q .meta{line-height:1.35}
 #queueList .q .meta b{color:var(--ink);font-weight:700;white-space:nowrap;font-size:11.5px}
 #queueList>.small{grid-column:1/-1}
@@ -234,6 +244,7 @@ aside{overflow-x:hidden}
   <aside>
     <div class="card fold" data-fold="queue">
       <h2>Jobs <span class="grow"></span><span class="small muted" id="queueCount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+      <div class="cbar" id="cBar" style="display:none"><button id="cCombine" title="Lay the ticked jobs out together with the least vinyl and cut them in one run">Combine</button><button id="cTick" title="Tick every job that can be combined">Tick all</button><button id="cSep" title="Take the combined job apart again">Separate</button></div>
       <div id="queueList"></div>
     </div>
 
@@ -402,7 +413,8 @@ aside{overflow-x:hidden}
     <label>Weed lines</label><select id="dLines"><option value="">Off</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option><option value="both">Both</option></select>
     <label>Lines every</label><div class="dv"><input type="number" id="dLineS" step="0.5" min="0.25"><span class="muted small unit"></span></div>
     <label><input type="checkbox" id="dBoxes"> Boxes</label><div class="dv"><span class="muted small">margin</span><input type="number" id="dBoxM" step="0.05" min="0"><span class="muted small unit"></span></div>
-    <label><input type="checkbox" id="dInside"> Inside lines</label><span></span>
+    <label><input type="checkbox" id="dInside"> Inside lines</label><div class="dv"><span class="muted small">if over</span><input type="number" id="dInMin" step="0.1" min="0" title="Only openings (inside of O, D, A) bigger than this get a line"><span class="muted small unit2"></span></div>
+    <label>Clearance</label><div class="dv"><input type="number" id="dClear" step="0.01" min="0.01" title="How close a weed line may come to a shape"><span class="muted small unit"></span></div>
     <label>Position</label><select id="dPos"><option value="job">Lower right</option><option value="left">Lower left</option><option value="center">Center</option><option value="page">Use document origin</option></select>
   </div>
   <div class="row" style="gap:8px;margin-top:9px"><button id="dFromJob" title="Fill these in from the job that is open now">Copy from open job</button><button id="dFactory" title="Back to the values the program came with">Factory values</button><span class="muted small">then Save</span></div>
@@ -508,6 +520,52 @@ function connectEvents() {
   es.onmessage = () => refresh();
   es.onerror = () => { es.close(); setTimeout(connectEvents, 1500); };
 }
+
+// ---------- job list ----------
+const ticked = new Set();   // jobs ticked for Combine
+const noExt = n => n.replace(/\.(xml|ai|pdf)$/i, '');
+function renderJobs() {
+  const js = S.jobs || [], one = js.filter(j => !j.members), comb = js.filter(j => j.members), can = one.filter(j => !j.reg);
+  for (const id of [...ticked]) if (!can.some(j => j.id === id)) ticked.delete(id);
+  $('queueCount').textContent = one.length ? one.length + ' open' : '';
+  const bar = one.length > 1;
+  $('cBar').style.display = bar ? '' : 'none';
+  $('cCombine').textContent = ticked.size ? 'Combine (' + ticked.size + ')' : 'Combine';
+  $('cCombine').disabled = ticked.size < 2;
+  $('cCombine').classList.toggle('primary', ticked.size > 1);
+  $('cTick').textContent = can.length && ticked.size === can.length ? 'Untick all' : 'Tick all';
+  $('cTick').disabled = can.length < 2;
+  $('cSep').disabled = !sepTarget();
+  const card = j => {
+    const m = j.members, mw = S.media && S.media.w;
+    return '<div class="q' + (j.id === S.current ? ' cur' : '') + (m ? ' wide' : '') + '" data-id="' + j.id + '" title="' + esc(j.name) + (j.cuts ? ' — cut ' + j.cuts + '×' : '') + '">' +
+      (m || !bar ? '<span class="st ' + (j.status || '') + '"></span>' : '<input type="checkbox" class="ck" data-tick="' + j.id + '"' + (ticked.has(j.id) ? ' checked' : '') + (j.reg ? ' disabled title="A job with registration marks reads its own marks — it is cut on its own"' : ' title="Tick to combine"') + '>') +
+      '<div style="min-width:0"><div class="nm">' + (m ? 'Combined: ' + m.length + ' jobs' : esc(noExt(j.name))) + (j.cuts ? ' <span style="color:#16a34a">✓</span>' : '') + '</div><div class="meta">' +
+      '<b>' + fmtLen(j.w) + ' × ' + fmtLen(j.h) + '</b>' + (m && mw ? ' on ' + fmtLen(mw) + ' media' : '') + '<br>' +
+      (m ? j.pieces + ' pieces · one cut' + (j.qty > 1 ? ' · ×' + j.qty : '') + (j.stale ? '<br><span style="color:#d97706">A job in it changed — press Combine to update</span>' : '') : (j.marks ? j.marks + ' marks' : 'no marks') + ' · ×' + (j.qty || 1)) +
+      '</div></div><button class="x" data-rm="' + j.id + '" title="Close">✕</button></div>';
+  };
+  $('queueList').classList.toggle('ticks', bar);
+  $('queueList').innerHTML = comb.concat(one).map(card).join('') || '<div class="small muted">No files open.</div>';
+  document.querySelectorAll('#queueList .q').forEach(el => el.onclick = e => {
+    const t = e.target.dataset;
+    if (t.tick) { e.target.checked ? ticked.add(+t.tick) : ticked.delete(+t.tick); renderJobs(); return; }
+    if (t.rm) { api('/api/queue/remove', {id: +t.rm}); return; }
+    api('/api/queue/select', {id: +el.dataset.id});
+  });
+}
+// the combined job that Separate takes apart: the one on the board, or the one the open job is in
+function sepTarget() {
+  const comb = (S.jobs || []).filter(j => j.members);
+  return comb.find(j => j.id === S.current) || comb.find(j => j.members.includes(S.current)) || null;
+}
+$('cCombine').onclick = () => api('/api/combine', {ids: [...ticked]}).catch(() => {});
+$('cTick').onclick = () => {
+  const can = (S.jobs || []).filter(j => !j.members && !j.reg);
+  if (ticked.size === can.length) ticked.clear(); else can.forEach(j => ticked.add(j.id));
+  renderJobs();
+};
+$('cSep').onclick = () => { const j = sepTarget(); if (j) api('/api/separate', {id: j.id}).catch(() => {}); };
 
 // ---------- options ----------
 let optTimer = null;
@@ -653,13 +711,14 @@ function condInfo(n) { return (S.cutter.conditions || []).find(c => c.no === n);
 
 // ---------- settings ----------
 const FACTORY = {gapH: 0.984, gapV: 0.984, position: '', weed: {border: false, borderAll: false, borderMargin: 0.25, lines: '', lineSpacing: 6, clearance: 0.1, boxes: false, boxMargin: 0.125, inside: false, insideMin: 1.5}};
-let dWeed = null; // the weeding values without a field here (clearance, smallest counter)
+let dWeed = null;
 function fillDefaults(o) {
   const w = o.weed; dWeed = Object.assign({}, w);
   $('dGapH').value = toDisp(o.gapH ?? 0.984); $('dGapV').value = toDisp(o.gapV ?? 0.984);
   $('dBorder').checked = !!w.border; $('dBorderM').value = toDisp(w.borderMargin); $('dBAll').value = w.borderAll ? 'all' : 'each';
   $('dLines').value = w.lines || ''; $('dLineS').value = toDisp(w.lineSpacing);
   $('dBoxes').checked = !!w.boxes; $('dBoxM').value = toDisp(w.boxMargin); $('dInside').checked = !!w.inside;
+  $('dInMin').value = areaDisp(w.insideMin); $('dClear').value = toDisp(w.clearance);
   $('dPos').value = o.position || 'job';
 }
 function readDefaults() {
@@ -668,7 +727,8 @@ function readDefaults() {
   const num = (id, was) => { const v = parseFloat($(id).value); return isNaN(v) || $(id).value === String(toDisp(was)) ? was : Math.max(0, fromDisp(v)); };
   return Object.assign({}, old, {gapH: num('dGapH', old.gapH), gapV: num('dGapV', old.gapV), position: $('dPos').value,
     weed: Object.assign({}, dWeed, {border: $('dBorder').checked, borderMargin: num('dBorderM', ow.borderMargin), borderAll: $('dBAll').value === 'all',
-      lines: $('dLines').value, lineSpacing: num('dLineS', ow.lineSpacing), boxes: $('dBoxes').checked, boxMargin: num('dBoxM', ow.boxMargin), inside: $('dInside').checked})});
+      lines: $('dLines').value, lineSpacing: num('dLineS', ow.lineSpacing), boxes: $('dBoxes').checked, boxMargin: num('dBoxM', ow.boxMargin), inside: $('dInside').checked,
+      clearance: num('dClear', ow.clearance) || 0.1, insideMin: $('dInMin').value === '' || $('dInMin').value === String(areaDisp(ow.insideMin)) ? ow.insideMin : Math.max(0, areaFrom(+$('dInMin').value))})});
 }
 $('dFromJob').onclick = () => { if (S.job) fillDefaults(opts()); };
 $('dFactory').onclick = () => fillDefaults(FACTORY);
@@ -761,14 +821,7 @@ function render() {
   $('mInfo').textContent = md.auto ? (c.mediaW ? 'Cutter reports ' + fmtLen(c.mediaW) + ' wide × ' + fmtLen(c.mediaL) + ' long.' : (c.connected ? (c.status === '0' ? 'Reading the media size from the cutter…' : 'The cutter is not ready (' + (c.statusText || c.status) + '). The media size is read as soon as it is ready.') : 'Connect to read the media size from the cutter.')) : 'Custom size.';
 
   // jobs
-  $('queueCount').textContent = S.jobs && S.jobs.length ? S.jobs.length + ' open' : '';
-  $('queueList').innerHTML = (S.jobs || []).map(j => '<div class="q' + (j.id === S.current ? ' cur' : '') + '" data-id="' + j.id + '" title="' + esc(j.name) + (j.cuts ? ' — cut ' + j.cuts + '×' : '') + '"><span class="st ' + (j.status||'') + '"></span><div style="min-width:0"><div class="nm">' + esc(j.name) + '</div><div class="meta">' +
-    '<b>' + fmtLen(j.w) + ' × ' + fmtLen(j.h) + '</b><br>' + (j.marks ? j.marks + ' marks' : 'no marks') + ' · ×' + (j.qty || 1) +
-    '</div></div><button class="x" data-rm="' + j.id + '" title="Close">✕</button></div>').join('') || '<div class="small muted">No files open.</div>';
-  document.querySelectorAll('#queueList .q').forEach(el => el.onclick = e => {
-    if (e.target.dataset.rm) { api('/api/queue/remove', {id: +e.target.dataset.rm}); return; }
-    api('/api/queue/select', {id: +el.dataset.id});
-  });
+  renderJobs();
 
   const job = S.job;
   $('eMarks').style.display = job && job.stats && job.stats.marks ? '' : 'none';
@@ -1131,6 +1184,7 @@ function drawScene() {
       ctx.setLineDash([]);
     }
   }
+  drawParts();
   // selection
   if (sel.size) {
     const off = moveOff || {dx: 0, dy: 0};
@@ -1210,6 +1264,48 @@ function drawScene() {
   }
 }
 
+// ---------- combined jobs: a box and the name around each job (screen only) ----------
+let partTags = []; // the names on the board: click one to take hold of the whole job
+function partBoxes() {
+  if (P._parts) return P._parts;
+  const m = new Map();
+  for (const it of P.items) {
+    if (it.k !== 'cut' || !it.pt) continue;
+    const k = it.pt + ':' + (it.cp || 0), q = itemBox(it), b = m.get(k);
+    if (!b) m.set(k, {pt: it.pt, cp: it.cp || 0, x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, n: 1});
+    else { b.x0 = Math.min(b.x0, q.x0); b.y0 = Math.min(b.y0, q.y0); b.x1 = Math.max(b.x1, q.x1); b.y1 = Math.max(b.y1, q.y1); }
+  }
+  return P._parts = [...m.values()];
+}
+function drawParts() {
+  partTags = [];
+  if (!P.parts || !P.parts.length) return;
+  const pad = 5, h = 18, col = '#2f80ed', bs = partBoxes().map(b => ({b, x: sx(b.x0) - pad, y: sy(b.y1) - pad, w: (b.x1 - b.x0)*view.s + 2*pad, h: (b.y1 - b.y0)*view.s + 2*pad}));
+  const shp = P.items.filter(i => i.k === 'cut').map(i => { const q = itemBox(i); return [sx(q.x0), sy(q.y1), sx(q.x1), sy(q.y0)]; });
+  const hit = (a, x, y, w) => a[0] < x + w && a[2] > x && a[1] < y + h && a[3] > y;
+  ctx.lineWidth = 1.2; ctx.strokeStyle = col; ctx.setLineDash([6, 4]);
+  for (const r of bs) ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.setLineDash([]); ctx.font = '600 12px Segoe UI, system-ui, sans-serif';
+  for (const r of bs) {
+    let name = P.parts[r.b.pt - 1] || '', w = ctx.measureText(name).width + 12;
+    if (w > Math.max(r.w, 90)) { name = name.split(/[ _]/)[0]; w = ctx.measureText(name).width + 12; }
+    if (w > Math.max(r.w, 90)) { while (name.length > 3 && ctx.measureText(name + '…').width + 12 > Math.max(r.w, 90)) name = name.slice(0, -1); name += '…'; w = ctx.measureText(name).width + 12; }
+    // the spot that covers the fewest cut lines: above the box, else in a corner of it, else below
+    const R = r.x + r.w - w, B = r.y + r.h;
+    let best = null, bc = Infinity;
+    for (const [x, y] of [[r.x, r.y - h], [R, r.y - h], [r.x, B - h], [R, B - h], [r.x, r.y], [R, r.y], [r.x, B]]) {
+      let c = 0;
+      for (const a of shp) if (hit(a, x, y, w)) c++;
+      for (const t of partTags) if (hit([t.x, t.y, t.x + t.w, t.y + h], x, y, w)) c += 100;
+      if (c < bc) { bc = c; best = [x, y]; if (!c) break; }
+    }
+    ctx.fillStyle = col; ctx.fillRect(best[0], best[1], w, h);
+    ctx.fillStyle = '#fff'; ctx.fillText(name, best[0] + 6, best[1] + 13);
+    partTags.push({x: best[0], y: best[1], w, h, pt: r.b.pt});
+  }
+}
+function tagAt(px, py) { return partTags.find(t => px >= t.x && px <= t.x + t.w && py >= t.y && py <= t.y + t.h); }
+
 // ---------- picking ----------
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx*dx + dy*dy;
@@ -1251,6 +1347,14 @@ cv.addEventListener('mousedown', e => {
   const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
   if (e.button === 1 || e.button === 2 || spaceDown || !P || !S.job) {
     drag = {kind: 'pan', x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy}; return;
+  }
+  const tag = tagAt(px, py);
+  if (tag) { // the name of a job in a combined job: the whole job
+    const g = shapes().filter(o => o.pt === tag.pt).map(o => o.src);
+    if (e.shiftKey) { const allIn = g.every(id => sel.has(id)); g.forEach(id => allIn ? sel.delete(id) : sel.add(id)); render(); return; }
+    if (!g.every(id => sel.has(id))) sel = new Set(g);
+    drag = {kind: 'move', x: px, y: py, moved: false};
+    render(); return;
   }
   const hit = pick(px, py);
   if (hit) {
@@ -1301,7 +1405,7 @@ cv.addEventListener('mousemove', e => {
   const x = wx(e.clientX - r.left), y = wy(e.clientY - r.top);
   mouseAt = {px: e.clientX - r.left, py: e.clientY - r.top}; drawRulers();
   $('fCursor').textContent = 'X ' + fmtLen(y) + '   Y ' + fmtLen(-x);
-  if (!drag && P) cv.style.cursor = spaceDown ? 'grab' : (pick(e.clientX - r.left, e.clientY - r.top) ? 'move' : 'default');
+  if (!drag && P) cv.style.cursor = spaceDown ? 'grab' : (tagAt(e.clientX - r.left, e.clientY - r.top) || pick(e.clientX - r.left, e.clientY - r.top) ? 'move' : 'default');
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => {
@@ -1387,7 +1491,7 @@ function updateEditBar() {
     set('eX', q.y0 + off.dy); set('eY', -(q.x1 + off.dx)); set('eW', q.x1 - q.x0); set('eH', q.y1 - q.y0);
   } else ['eX','eY','eW','eH'].forEach(id => { if (document.activeElement !== $(id)) $(id).value = ''; });
   const groups = P ? new Set(shapes().filter(i => sel.has(i.src)).map(i => i.g)).size : 0;
-  $('eInfo').textContent = !has ? '' : n ? groups + ' object' + (groups > 1 ? 's' : '') + ' selected · drag or arrow keys to move' : 'click a shape to select · drag a box for several';
+  $('eInfo').textContent = !has ? '' : n ? groups + ' object' + (groups > 1 ? 's' : '') + ' selected · drag or arrow keys to move' : P && P.parts ? 'click a name to move that whole job · click a shape to select' : 'click a shape to select · drag a box for several';
 }
 
 // ---------- keyboard ----------

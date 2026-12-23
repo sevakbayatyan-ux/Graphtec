@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.6.3"
+const Version = "1.7.0"
 
 //go:embed web
 var webFS embed.FS
@@ -100,7 +100,8 @@ type Job struct {
 	Rev      int          `json:"rev"`
 	undo     []state
 	redo     []state
-	DupsKept bool `json:"-"` // "Keep" pressed for the duplicate warning
+	Comb     *comb `json:"-"` // set for a combined job
+	DupsKept bool  `json:"-"` // "Keep" pressed for the duplicate warning
 }
 
 type Cutter struct {
@@ -305,6 +306,9 @@ func (a *App) media() (float64, float64) {
 
 // rebuild with the program-wide settings filled in. Called with a.mu held.
 func (a *App) rebuild(j *Job) {
+	if j.Comb != nil {
+		a.layout(j)
+	}
 	o := j.Opt
 	o.MediaW, _ = a.media()
 	ad := a.settings.Advanced
@@ -910,6 +914,14 @@ func (a *App) finishRun(result, msg string) {
 		case r.Kind == "cut" && result == "done":
 			j.Status = "cut"
 			j.Cuts++
+			if j.Comb != nil { // the jobs in it are cut too
+				for _, id := range j.Comb.Members {
+					if m := a.job(id); m != nil {
+						m.Status = "cut"
+						m.Cuts++
+					}
+				}
+			}
 		case r.Kind == "dry" && result == "done" && j.Status == "":
 			j.Status = "dry"
 		}
@@ -964,6 +976,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/open", a.hOpen)
 	mux.HandleFunc("/api/queue/select", a.hSelect)
 	mux.HandleFunc("/api/queue/remove", a.hRemove)
+	mux.HandleFunc("/api/combine", a.hCombine)
+	mux.HandleFunc("/api/separate", a.hSeparate)
 	mux.HandleFunc("/api/options", a.hOptions)
 	mux.HandleFunc("/api/edit", a.hEdit)
 	mux.HandleFunc("/api/connect", func(w http.ResponseWriter, r *http.Request) { go a.connect(); ok(w) })
@@ -1045,8 +1059,13 @@ func (a *App) hState(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	var js []map[string]any
 	for _, j := range a.jobs {
-		js = append(js, map[string]any{"id": j.ID, "name": j.Name, "status": j.Status, "cuts": j.Cuts,
-			"w": j.Plan.Bounds.W(), "h": j.Plan.Bounds.H(), "shapes": j.Plan.Shapes, "marks": len(j.Doc.Marks), "qty": qty(j)})
+		v := map[string]any{"id": j.ID, "name": j.Name, "status": j.Status, "cuts": j.Cuts,
+			"w": j.Plan.Bounds.W(), "h": j.Plan.Bounds.H(), "shapes": j.Plan.Shapes, "marks": len(j.Doc.Marks), "qty": qty(j),
+			"reg": j.Plan.RegJob != nil}
+		if j.Comb != nil {
+			v["members"], v["pieces"], v["stale"] = j.Comb.Members, len(j.Doc.Parts), j.Comb.Stale
+		}
+		js = append(js, v)
 	}
 	st := map[string]any{"version": Version, "rev": a.rev, "jobs": js, "current": a.cur,
 		"cutter": a.cutter, "run": a.run, "settings": a.settings, "log": a.logLines}
@@ -1081,6 +1100,7 @@ func (a *App) hPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	p := j.Plan
 	rev := j.Rev
+	parts := j.Doc.Parts
 	a.mu.Unlock()
 	type it struct {
 		P   []float64 `json:"p"`
@@ -1091,6 +1111,7 @@ func (a *App) hPlan(w http.ResponseWriter, r *http.Request) {
 		S   bool      `json:"s,omitempty"`
 		D   bool      `json:"d,omitempty"`
 		Cp  int       `json:"cp,omitempty"`
+		Pt  int       `json:"pt,omitempty"`
 		Src int       `json:"src"`
 		G   int       `json:"g"`
 	}
@@ -1100,7 +1121,7 @@ func (a *App) hPlan(w http.ResponseWriter, r *http.Request) {
 		for _, q := range x.Pts {
 			pts = append(pts, math.Round(q.X*1000)/1000, math.Round(q.Y*1000)/1000)
 		}
-		items = append(items, it{P: pts, C: x.Closed, K: x.Kind, L: x.Layer, Col: x.Color, S: x.Small, D: x.Dup, Src: x.Src, G: x.Group, Cp: x.Copy})
+		items = append(items, it{P: pts, C: x.Closed, K: x.Kind, L: x.Layer, Col: x.Color, S: x.Small, D: x.Dup, Src: x.Src, G: x.Group, Cp: x.Copy, Pt: x.Part})
 	}
 	var skipped []it
 	for _, x := range p.Skipped {
@@ -1114,7 +1135,7 @@ func (a *App) hPlan(w http.ResponseWriter, r *http.Request) {
 	for _, m := range p.Marks {
 		marks = append(marks, map[string]any{"x": m.At.X, "y": m.At.Y, "box": m.Box, "kind": m.Kind})
 	}
-	writeJSON(w, map[string]any{"rev": rev, "items": items, "skipped": skipped, "marks": marks, "reg": p.RegJob, "regStep": p.RegStep, "bounds": p.Bounds})
+	writeJSON(w, map[string]any{"rev": rev, "items": items, "skipped": skipped, "marks": marks, "reg": p.RegJob, "regStep": p.RegStep, "bounds": p.Bounds, "parts": parts})
 }
 
 func (a *App) hEvents(w http.ResponseWriter, r *http.Request) {
@@ -1220,7 +1241,8 @@ func (a *App) hSelect(w http.ResponseWriter, r *http.Request) {
 func (a *App) hRemove(w http.ResponseWriter, r *http.Request) {
 	id := idParam(r)
 	a.mu.Lock()
-	if a.run.Busy && a.run.JobID == id {
+	run := a.job(a.run.JobID)
+	if a.run.Busy && (a.run.JobID == id || run != nil && run.Comb != nil && has(run.Comb.Members, id)) {
 		a.mu.Unlock()
 		fail(w, errors.New("this job is running"))
 		return
@@ -1231,6 +1253,7 @@ func (a *App) hRemove(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	a.dropMember(id)
 	if a.job(a.cur) == nil {
 		a.cur = 0
 		if n := len(a.jobs); n > 0 {
@@ -1268,11 +1291,14 @@ func (a *App) hOptions(w http.ResponseWriter, r *http.Request) {
 	if body.Options.Layers == nil {
 		body.Options.Layers = map[string]bool{}
 	}
-	if body.Options.Ref == nil {
+	if body.Options.Ref == nil || j.Comb != nil {
 		body.Options.Ref = j.Opt.Ref
 	}
 	j.Opt = body.Options
 	a.rebuild(j)
+	if j.Comb == nil {
+		a.memberChanged(j.ID)
+	}
 	// Remember the layer choices and the two cut settings that live in the
 	// Settings window. Weeding, gaps and position are NOT carried over: new
 	// files start from the defaults set in Settings.

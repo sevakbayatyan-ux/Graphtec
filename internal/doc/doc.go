@@ -16,6 +16,9 @@ type Path struct {
 	// Stroke: drawn as a line only (not filled); Width is its stroke width, inches.
 	Stroke bool    `json:"stroke"`
 	Width  float64 `json:"width"`
+	// Part: in a combined job, which of Doc.Parts the path belongs to (1 = the
+	// first, 0 = none).
+	Part int `json:"part,omitempty"`
 }
 
 // Mark is a registration mark found in the file.
@@ -44,6 +47,7 @@ type Doc struct {
 	Page     geom.Rect         `json:"page"`
 	Warnings []string          `json:"warnings"`
 	Info     map[string]string `json:"info"`
+	Parts    []string          `json:"parts,omitempty"` // combined job: the name of each job in it
 }
 
 // Finish builds the layer list (in first-seen order) from the paths.

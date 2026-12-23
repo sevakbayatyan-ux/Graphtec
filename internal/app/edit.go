@@ -58,6 +58,9 @@ func (a *App) hEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newIDs, msg, err := a.applyEdit(j, b)
+	if err == nil && j.Comb == nil {
+		a.memberChanged(j.ID)
+	}
 	a.mu.Unlock()
 	if err != nil {
 		fail(w, err)
@@ -184,6 +187,23 @@ func (a *App) applyEdit(j *Job, b editBody) ([]int, string, error) {
 			order = append(order, id)
 		}
 		sort.Ints(order)
+		// combined job: a whole job duplicated becomes a piece of its own
+		total, picked := map[int]int{}, map[int]int{}
+		for i, p := range d.Paths {
+			total[p.Part]++
+			if set[i] {
+				picked[p.Part]++
+			}
+		}
+		newPart := map[int]int{}
+		for _, id := range order {
+			n := d.Paths[id].Part
+			if j.Comb != nil && n > 0 && newPart[n] == 0 && picked[n] == total[n] {
+				d.Parts = append(append([]string(nil), d.Parts...), strings.TrimSuffix(d.Parts[n-1], " copy")+" copy")
+				j.Comb.PartOf = append(j.Comb.PartOf, j.Comb.PartOf[n-1])
+				newPart[n] = len(d.Parts)
+			}
+		}
 		for _, id := range order {
 			p := d.Paths[id]
 			pts := make([]geom.Pt, len(p.Pts))
@@ -191,6 +211,9 @@ func (a *App) applyEdit(j *Job, b editBody) ([]int, string, error) {
 				pts[i] = m.Apply(q)
 			}
 			p.Pts = pts
+			if n := newPart[p.Part]; n > 0 {
+				p.Part = n
+			}
 			d.Paths = append(d.Paths, p)
 			ids = append(ids, len(d.Paths)-1)
 		}
@@ -201,6 +224,12 @@ func (a *App) applyEdit(j *Job, b editBody) ([]int, string, error) {
 		j.redo = append(j.redo, snapshot(d))
 		restore(d, j.undo[len(j.undo)-1])
 		j.undo = j.undo[:len(j.undo)-1]
+		if j.Comb != nil && len(j.undo) == 0 {
+			j.Comb.key = "" // back to the automatic layout
+			if j.Comb.Stale {
+				j.redo = nil
+			}
+		}
 	case "redo":
 		if len(j.redo) == 0 {
 			return nil, "", errors.New("nothing to redo")
@@ -238,11 +267,19 @@ func (a *App) applyEdit(j *Job, b editBody) ([]int, string, error) {
 		push()
 		inv := j.Plan.Place.Invert()
 		for _, r := range boxes {
+			// combined job: the box belongs to the job it is drawn around
+			part := 0
+			for _, it := range j.Plan.Items {
+				if it.Src >= 0 && it.Copy == 0 && set[it.Src] && r.Contains(geom.Poly{Pts: it.Pts}.Bounds()) {
+					part = it.Part
+					break
+				}
+			}
 			c := []geom.Pt{r.Min, {X: r.Max.X, Y: r.Min.Y}, r.Max, {X: r.Min.X, Y: r.Max.Y}}
 			for i := range c {
 				c[i] = inv.Apply(c[i])
 			}
-			d.Paths = append(d.Paths, doc.Path{Poly: geom.Poly{Pts: c, Closed: true}, Layer: "Weed boxes", Color: "#f87171"})
+			d.Paths = append(d.Paths, doc.Path{Poly: geom.Poly{Pts: c, Closed: true}, Layer: "Weed boxes", Color: "#f87171", Part: part})
 			ids = append(ids, len(d.Paths)-1)
 		}
 		finish()

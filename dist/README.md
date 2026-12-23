@@ -6,7 +6,7 @@ window (same layout as RUK Cutter) and talks to the cutter over the network
 (192.168.1.154, port 9100) with the same commands Cutting Master 3 sends.
 Illustrator does not need to be open, and no plugin is added to it.
 
-## Version 1.6.3 — what it does
+## Version 1.7.0 — what it does
 
 - **Opens** Onyx cut lists (.xml, both the older Postershop and the newer
   Creekside lists, inches or hundredths of a mm) and Illustrator / PDF files
@@ -21,8 +21,15 @@ Illustrator does not need to be open, and no plugin is added to it.
   job when moving it (unlock to shift cut lines on their own). Onyx's start
   mark (the ▶ by the barcode) is not a registration mark and is ignored; the
   Log says "1 extra mark ignored".
+- **Combine**: tick jobs in the list and press Combine — they are laid out across
+  the media with the least feed (turned 90° when that saves 0.25" or more), H-Gap /
+  V-Gap apart, and cut in one run. Quantities count. Click a name on the board to
+  move a whole job; Ctrl+Z goes back. Border and weed lines go around each job.
+  Changing one of the jobs updates the combined one (after a move by hand: press
+  Combine again). Separate takes it apart. Jobs with registration marks are cut on
+  their own. Check that the jobs use the same material.
 - **Defaults for new files** (Settings): H-Gap, V-Gap, border, weed lines, boxes,
-  inside lines and position. Every file opens with these; changing a job changes
+  inside lines, clearance and position. Every file opens with these; changing a job changes
   only that job.
 - **Weeding**: border (each copy or around all, as its own layer with its
   margin), lines, boxes, inside, box per line of text; small-piece and

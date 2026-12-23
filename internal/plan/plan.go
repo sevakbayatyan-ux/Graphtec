@@ -185,6 +185,7 @@ type Item struct {
 	Src    int       `json:"src"`           // index in the drawing's paths (-1 = weeding / welded)
 	Group  int       `json:"group"`         // shapes that belong together (letter + counters)
 	Copy   int       `json:"copy"`          // matrix copy number (0 = the original)
+	Part   int       `json:"part"`          // combined job: which job it belongs to (1 = the first)
 }
 
 type Plan struct {
@@ -306,7 +307,7 @@ func Build(d *doc.Doc, o Options) *Plan {
 		// at the size it is cut: keep only the points needed to stay within
 		// CutTol of the true curve (round curves at any scale, few points)
 		pts = geom.Reduce(pts, p.Closed, CutTol)
-		it := Item{Pts: pts, Closed: p.Closed, Kind: "cut", Layer: p.Layer, Color: p.Color, Src: src, Group: src}
+		it := Item{Pts: pts, Closed: p.Closed, Kind: "cut", Layer: p.Layer, Color: p.Color, Src: src, Group: src, Part: p.Part}
 		if o.SelectionOnly && !only[src] {
 			skipped = append(skipped, it)
 			continue
@@ -320,7 +321,22 @@ func Build(d *doc.Doc, o Options) *Plan {
 		cuts = append(cuts, it)
 	}
 	if o.Weld && len(cuts) > 1 {
-		cuts = weld(cuts)
+		if len(d.Parts) > 0 {
+			// combined: never weld one job to another
+			byPart := map[int][]Item{}
+			for _, it := range cuts {
+				byPart[it.Part] = append(byPart[it.Part], it)
+			}
+			cuts = nil
+			for n := 0; n <= len(d.Parts); n++ {
+				for _, it := range weld(byPart[n]) {
+					it.Part = n
+					cuts = append(cuts, it)
+				}
+			}
+		} else {
+			cuts = weld(cuts)
+		}
 		pl.Welded = true
 	}
 	var marks []doc.Mark
@@ -433,7 +449,27 @@ func Build(d *doc.Doc, o Options) *Plan {
 		}
 	}
 	pl.Dups = markDuplicates(cuts)
-	weeds := weeding(cuts, tree, hole, o.Weed)
+	var weeds []Item
+	if len(d.Parts) > 0 && !o.Weed.BorderAll {
+		// a combined job: each job in it (and each copy) is weeded on its own
+		type key struct{ copy, part int }
+		var keys []key
+		sub := map[key][]Item{}
+		for _, it := range cuts {
+			k := key{it.Copy, it.Part}
+			if sub[k] == nil {
+				keys = append(keys, k)
+			}
+			sub[k] = append(sub[k], it)
+		}
+		for _, k := range keys {
+			t := buildTree(sub[k])
+			weeds = append(weeds, weeding(sub[k], t, holes(sub[k], t), o.Weed)...)
+		}
+		perCopyBorder = false
+	} else {
+		weeds = weeding(cuts, tree, hole, o.Weed)
+	}
 	if perCopyBorder {
 		// replace the one border with a border around each copy
 		var keep []Item
