@@ -34,6 +34,11 @@ body.light .hud,body.light .hud2,body.light .legend,body.light .jsize{background
 .hudR .hud2{position:static;pointer-events:auto}
 .jsize{font-size:18px;font-weight:800;letter-spacing:-.2px;padding:4px 11px;border:1px solid var(--line);border-radius:7px;background:rgba(10,13,17,.82);font-variant-numeric:tabular-nums}
 .jsize:empty{display:none}
+.defs{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px 12px;align-items:center}
+.defs label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.defs .dv{display:flex;align-items:center;gap:6px}
+.defs .dv input{width:74px}
+.defs select{width:100%}
 .jsize small{font-size:11px;font-weight:600;color:var(--muted);margin-left:6px}
 #queueList{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #queueList .q{margin:0;grid-template-columns:8px 1fr auto;padding:6px 6px 6px 8px;align-items:start}
@@ -387,6 +392,21 @@ aside{overflow-x:hidden}
     <label>Screen</label><select id="sTheme"><option value="dark">Dark</option><option value="light">Light</option></select>
   </div>
 
+  <h4>Defaults for new files</h4>
+  <p class="small muted" style="margin:0 0 8px">Every file you open starts with these. Changing something on a job changes only that job.</p>
+  <div class="defs">
+    <label>H-Gap</label><div class="dv"><input type="number" id="dGapH" step="0.05" min="0"><span class="muted small unit"></span></div>
+    <label>V-Gap</label><div class="dv"><input type="number" id="dGapV" step="0.05" min="0"><span class="muted small unit"></span></div>
+    <label><input type="checkbox" id="dBorder"> Border</label><div class="dv"><span class="muted small">margin</span><input type="number" id="dBorderM" step="0.05" min="0"><span class="muted small unit"></span></div>
+    <label>Border around</label><select id="dBAll"><option value="each">Each copy</option><option value="all">All copies</option></select>
+    <label>Weed lines</label><select id="dLines"><option value="">Off</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option><option value="both">Both</option></select>
+    <label>Lines every</label><div class="dv"><input type="number" id="dLineS" step="0.5" min="0.25"><span class="muted small unit"></span></div>
+    <label><input type="checkbox" id="dBoxes"> Boxes</label><div class="dv"><span class="muted small">margin</span><input type="number" id="dBoxM" step="0.05" min="0"><span class="muted small unit"></span></div>
+    <label><input type="checkbox" id="dInside"> Inside lines</label><span></span>
+    <label>Position</label><select id="dPos"><option value="job">Lower right</option><option value="left">Lower left</option><option value="center">Center</option><option value="page">Use document origin</option></select>
+  </div>
+  <div class="row" style="gap:8px;margin-top:9px"><button id="dFromJob" title="Fill these in from the job that is open now">Copy from open job</button><button id="dFactory" title="Back to the values the program came with">Factory values</button><span class="muted small">then Save</span></div>
+
   <h4>Advanced (as Cutting Master's Configure Cut Job)</h4>
   <div class="grid2">
     <label>After cutting a layer</label><select id="aLayer"><option value="continue">Continue immediately</option><option value="await">Await cutter ready</option></select>
@@ -632,6 +652,26 @@ const BLADES = {CB09U: 'Standard blade for colour adhesive vinyl — media up to
 function condInfo(n) { return (S.cutter.conditions || []).find(c => c.no === n); }
 
 // ---------- settings ----------
+const FACTORY = {gapH: 0.984, gapV: 0.984, position: '', weed: {border: false, borderAll: false, borderMargin: 0.25, lines: '', lineSpacing: 6, clearance: 0.1, boxes: false, boxMargin: 0.125, inside: false, insideMin: 1.5}};
+let dWeed = null; // the weeding values without a field here (clearance, smallest counter)
+function fillDefaults(o) {
+  const w = o.weed; dWeed = Object.assign({}, w);
+  $('dGapH').value = toDisp(o.gapH ?? 0.984); $('dGapV').value = toDisp(o.gapV ?? 0.984);
+  $('dBorder').checked = !!w.border; $('dBorderM').value = toDisp(w.borderMargin); $('dBAll').value = w.borderAll ? 'all' : 'each';
+  $('dLines').value = w.lines || ''; $('dLineS').value = toDisp(w.lineSpacing);
+  $('dBoxes').checked = !!w.boxes; $('dBoxM').value = toDisp(w.boxMargin); $('dInside').checked = !!w.inside;
+  $('dPos').value = o.position || 'job';
+}
+function readDefaults() {
+  const old = S.settings.defaults, ow = old.weed;
+  // an untouched or empty field keeps its exact value (no rounding by the display)
+  const num = (id, was) => { const v = parseFloat($(id).value); return isNaN(v) || $(id).value === String(toDisp(was)) ? was : Math.max(0, fromDisp(v)); };
+  return Object.assign({}, old, {gapH: num('dGapH', old.gapH), gapV: num('dGapV', old.gapV), position: $('dPos').value,
+    weed: Object.assign({}, dWeed, {border: $('dBorder').checked, borderMargin: num('dBorderM', ow.borderMargin), borderAll: $('dBAll').value === 'all',
+      lines: $('dLines').value, lineSpacing: num('dLineS', ow.lineSpacing), boxes: $('dBoxes').checked, boxMargin: num('dBoxM', ow.boxMargin), inside: $('dInside').checked})});
+}
+$('dFromJob').onclick = () => { if (S.job) fillDefaults(opts()); };
+$('dFactory').onclick = () => fillDefaults(FACTORY);
 $('btnSettings').onclick = () => {
   const s = S.settings;
   $('sAddr').value = s.addr; $('sAuto').checked = s.autoConnect; $('sPoll').value = s.pollSeconds;
@@ -642,6 +682,7 @@ $('btnSettings').onclick = () => {
   $('aDir').value = ad.direction || 'doc'; $('aUnint').checked = !!ad.splitSend; $('aWeld').checked = !!ad.weld; $('aStroke').checked = !!ad.strokeOutlines;
   $('aMarks').checked = !ad.ignoreMarks;
 
+  fillDefaults(s.defaults); $('dFromJob').disabled = !S.job;
   $('dlgSettings').showModal();
 };
 $('sCancel').onclick = () => { $('dlgSettings').close(); applyTheme(); };
@@ -650,7 +691,7 @@ function applyTheme() { document.body.classList.toggle('light', !S || S.settings
 $('sSave').onclick = async () => {
   const s = Object.assign({}, S.settings, {addr: $('sAddr').value.trim(), autoConnect: $('sAuto').checked,
     pollSeconds: +$('sPoll').value || 3, units: $('sUnits').value, blockSize: +$('sBlock').value || 1900, connBytes: +$('sConn').value || 24000,
-    theme: $('sTheme').value,
+    theme: $('sTheme').value, defaults: readDefaults(),
     advanced: Object.assign({}, S.settings.advanced, {afterLayer: $('aLayer').value, afterTile: $('aTile').value, afterJob: $('aJob').value, feedPastIn: Math.max(0, fromDisp(parseFloat($('aFeed').value) || 0)),
       direction: $('aDir').value, splitSend: $('aUnint').checked, weld: $('aWeld').checked, strokeOutlines: $('aStroke').checked, ignoreMarks: !$('aMarks').checked})});
 

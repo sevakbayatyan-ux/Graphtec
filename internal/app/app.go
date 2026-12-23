@@ -29,7 +29,7 @@ import (
 	"graphteccutter/internal/plan"
 )
 
-const Version = "1.6.2"
+const Version = "1.6.3"
 
 //go:embed web
 var webFS embed.FS
@@ -39,7 +39,8 @@ type Settings struct {
 	Units       string       `json:"units"`       // "in" or "mm"
 	Condition   int          `json:"condition"`   // 0 = Off: send no condition, the cutter uses its own
 	Override    Override     `json:"override"`    // CM3-style speed/accel/force/offset (0 = cutter's value)
-	Defaults    plan.Options `json:"defaults"`    // options for newly opened jobs
+	Defaults    plan.Options `json:"defaults"`    // options for newly opened jobs (Settings > Defaults for new files)
+	DefaultsV   int          `json:"defaultsV"`   // 1 = set by the user in Settings (before 1.6.3 they followed the last job)
 	BlockSize   int          `json:"blockSize"`   // bytes per block (CM3 ~1900)
 	ConnBytes   int          `json:"connBytes"`   // bytes per connection (CM3 ~24000)
 	PollSeconds float64      `json:"pollSeconds"` // status poll while connected
@@ -73,7 +74,7 @@ type Advanced struct {
 }
 
 func defaultSettings() Settings {
-	return Settings{Addr: "192.168.1.154:9100", Units: "in", Defaults: plan.Defaults(),
+	return Settings{Addr: "192.168.1.154:9100", Units: "in", Defaults: plan.Defaults(), DefaultsV: 1,
 		BlockSize: 1900, ConnBytes: 24000, PollSeconds: 3, AutoConnect: true, Theme: "light",
 		Media:    Media{Auto: true},
 		Advanced: Advanced{AfterLayer: "await", AfterTile: "pause", AfterJob: "feed", FeedPast: 0.5, Direction: "doc"}}
@@ -168,7 +169,15 @@ func New(dir string) *App {
 	a := &App{dir: dir, settings: defaultSettings(), subs: map[chan int]bool{}, nextID: 1}
 	if b, err := os.ReadFile(filepath.Join(dir, "graphteccutter.json")); err == nil {
 		s := defaultSettings()
+		s.DefaultsV = 0 // not in files written before 1.6.3
 		if json.Unmarshal(b, &s) == nil {
+			if s.DefaultsV < 1 {
+				// up to 1.6.2 these silently followed the last job: start clean
+				f := plan.Defaults()
+				s.Defaults.Weed, s.Defaults.Position = f.Weed, f.Position
+				s.Defaults.OffX, s.Defaults.OffY = 0, 0
+				s.DefaultsV = 1
+			}
 			if s.Defaults.Layers == nil {
 				s.Defaults.Layers = map[string]bool{}
 			}
@@ -253,7 +262,7 @@ func (a *App) open(name string, data []byte) (*Job, error) {
 	defer a.mu.Unlock()
 	o := a.settings.Defaults
 	o.Layers = map[string]bool{}
-	o.OffX, o.OffY = a.settings.Defaults.OffX, a.settings.Defaults.OffY
+	o.OffX, o.OffY = 0, 0 // a shifted start belongs to one job only
 	for _, l := range d.Layers {
 		if on, ok := a.settings.Defaults.Layers[l.Name]; ok && !l.Marks {
 			o.Layers[l.Name] = on
@@ -1264,7 +1273,9 @@ func (a *App) hOptions(w http.ResponseWriter, r *http.Request) {
 	}
 	j.Opt = body.Options
 	a.rebuild(j)
-	// remember layer choices and weeding/cut settings for next files
+	// Remember the layer choices and the two cut settings that live in the
+	// Settings window. Weeding, gaps and position are NOT carried over: new
+	// files start from the defaults set in Settings.
 	d := &a.settings.Defaults
 	if d.Layers == nil {
 		d.Layers = map[string]bool{}
@@ -1272,8 +1283,7 @@ func (a *App) hOptions(w http.ResponseWriter, r *http.Request) {
 	for k, v := range j.Opt.Layers {
 		d.Layers[k] = v
 	}
-	d.Order, d.Overcut, d.Weed, d.SmallArea, d.SmallSize = j.Opt.Order, j.Opt.Overcut, j.Opt.Weed, j.Opt.SmallArea, j.Opt.SmallSize
-	d.OffX, d.OffY, d.Position = j.Opt.OffX, j.Opt.OffY, j.Opt.Position
+	d.Order, d.Overcut, d.SmallArea, d.SmallSize = j.Opt.Order, j.Opt.Overcut, j.Opt.SmallArea, j.Opt.SmallSize
 	a.saveSettings()
 	a.mu.Unlock()
 	a.changed()
@@ -1304,6 +1314,15 @@ func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.ConnBytes < s.BlockSize {
 		s.ConnBytes = 24000
+	}
+	d := &s.Defaults
+	for _, v := range []*float64{&d.GapH, &d.GapV, &d.Weed.BorderMargin, &d.Weed.LineSpacing, &d.Weed.Clearance, &d.Weed.BoxMargin, &d.Weed.InsideMin} {
+		if *v < 0 {
+			*v = 0
+		}
+	}
+	if d.Weed.LineSpacing < 0.25 {
+		d.Weed.LineSpacing = plan.Defaults().Weed.LineSpacing
 	}
 	if s.Units != "mm" {
 		s.Units = "in"
